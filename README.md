@@ -1,0 +1,96 @@
+# stencil2fixture
+
+[在线使用](https://0ingchun.github.io/stencil2fixture/) · [GitHub 仓库](https://github.com/0ingchun/stencil2fixture)
+
+将钢网 CAM / Gerber 文件转换为可 3D 打印的刷锡膏夹具。文件解析、三维预览和 STL 生成均在浏览器本地完成，无需服务器或账号。
+
+## 使用
+
+1. 上传钢网 ZIP、CAM 或多个 Gerber 文件。
+2. 自动识别钢网外框与 PCB 板框，优先使用 Gerber 图层属性及板框层名；重复外框会合并，存在唯一包含关系时自动配对。缺少明确板框层时，可从同一 CAM 的混合图层推测唯一外框；页面会注明“已推测板框”，请核对板边及尺寸。有多个候选时选择实际使用的轮廓。
+3. 确认 PCB 实际厚度，按需调整打印间隙、底座高度和取件槽。
+4. 检查预览，下载 STL，以 **毫米（mm）** 导入切片软件。
+
+支持三维预览、平面定位图，以及 STL、SVG 和 JSON 检查报告导出。“载入示例”直接读取下方可下载的公开样本 ZIP，使用与手动上传相同的解析和建模流程。
+
+## 公开测试文件
+
+[下载公开测试 ZIP](public/examples/sample-stencil.zip)。网页导入区也提供下载入口。
+
+这份样本可直接上传，自动读取二进制 CAM 并生成夹具：
+
+ZIP 仅保留二进制 CAM、钢网外框 Gerber 和 `README.txt`。已移除订单编号、项目名、署名、日期、电脑路径，以及含这些信息的矢量雕刻和丝印；不保留电路层、DXF、LMD 或原订单说明。钢网外框和 PCB 板框几何保持不变。该精简样本仅用于解析和夹具测试，不作为制造文件。
+
+- 钢网 `CuttingOutside` 外框约 **50.002 × 50.002 mm**，与同包 Gerber 外框交叉校验一致。
+- PCB `BoardOutline` 外框约 **17.780 × 17.780 mm**；板内矩形开口不会被误选为外框，底座仍保持支撑。
+- 默认生成底座约 **70.002 × 70.002 × 3.6 mm**。
+- 样本说明中的 0.12 mm 是钢片厚度，PCB 实际厚度尚未提供。
+
+默认 PCB 厚度 1 mm 是试用设置，并非从文件读取或实测值，打印前需确认。在打印参数相同时，“载入示例”和手动上传公开 ZIP 的模型一致；两种入口均保留当前打印参数。合成 CAM 仅用于自动化测试。
+
+## 部署到 GitHub Pages
+
+1. 将项目推送到 GitHub 仓库的 `main` 或 `master` 分支。
+2. 打开仓库 **Settings → Pages → Build and deployment → Source**，选择 **GitHub Actions**。
+3. 在 **Actions** 中等待 `Test and deploy GitHub Pages` 工作流完成。
+4. 从仓库的 **Pages** 页面打开网站地址。
+
+工作流会自动安装依赖、测试、构建并发布 `dist/`。后续推送自动更新网站，PR 只运行检查。其他默认分支需修改 [工作流](.github/workflows/pages.yml) 中的分支名。
+
+## 本地开发
+
+需要 Node.js 22 和 npm。
+
+```sh
+npm ci
+npm run dev
+```
+
+打开终端显示的地址，默认是 `http://127.0.0.1:5173`。
+
+```sh
+npm run build     # 生成 dist/
+npm run preview   # 预览生产构建
+```
+
+构建产物采用相对资源路径，可部署在 GitHub Pages 仓库子路径或其他静态托管服务。Web Worker / WASM 需要 HTTP 服务，不能直接双击 HTML 运行。
+
+## 支持范围
+
+- **CircuitCAM 二进制 CAM_V0**：通过文件头识别，读取符号表、对象引用、图层、直线及有向圆弧、闭合轮廓、多边形、矩形和圆。支持单个非空布局中的直接机械轮廓；变换图形、布局实例、阵列和未知结构明确拒绝。闪光焊盘不作为外框。具体边界与验证依据见 [解析说明](docs/binary-cam.md)。
+- **CAM350 ASCII 7.x、9.5.1、10.7**：读取 `LINE`、正多边形及已验证的正半径逆时针 `ARC` 机械轮廓。坐标刻度为 1/500000 mm；9.5.1 与公开 Eagle 源文件的焊盘相对位置交叉核对，10.7 的板框与同项目 Gerber 核对。未验证的版本、圆弧编码、组合实例、圆形记录及多边形空洞仍会拒绝或禁用对应层；独立焊盘记录不参与混层板框推测。厂家 ZIP 中含 `-350.cam` 时可直接导入整包。EAGLE `.cam` 作业配置不含几何，需要导入其输出的 Gerber。
+- **Gerber RS-274X**：支持绝对坐标、毫米 / 英寸、零省略、直线、圆弧和区域边界。兼容旧式 `G70/G71` 单位声明及 Allegro 合并扩展块；单位冲突或中途切换明确拒绝。旋转、镜像、缩放、重复阵列、负片等未支持指令会报错。
+- **ZIP 自动选层**：支持 `.oln`、`.gml`、`.gko` 等板框和 `.gtp/.gbp/.gpt/.gpb` 锡膏文件。标准 X2 与 `G04 #@!` 中的图层属性优先于文件名；`LEDStencil-Edge_Cuts.gbr` 归为 PCB 板框，项目名中的 `Stencil` 不再覆盖铜层、丝印、阻焊或锡膏的具体层名。重复轮廓必须在原始坐标中逐点一致，不能只凭宽高合并。
+- 必须提供使用同一坐标原点的钢网外框与 PCB 板框。只有焊盘开口的文件不能恢复板子外形，开放辅助线和钻孔不作为外框。
+- 仅有焊盘、缺少外框或部分图层不支持时，仍显示已读到的图层与原因，并说明缺少哪种轮廓；不会把焊盘包围盒当成钢片尺寸。
+- **混层板框推测**：没有明确 PCB 板框层时，在同一 CAM 中查找钢网内部、完整包围锡膏图形的现有闭合外框。至少需 3 个有效锡膏轮廓，其分布在横纵方向均覆盖候选外框的一半，且外框面积大于最大焊盘面积的 4 倍。排除文字、丝印、铜层、测量及钻孔层。仅在候选唯一且依据完整时自动选中，并在页面及 JSON 报告中标明推测来源。不会用焊盘包围盒新造板框，也不会跨文件拼接依据；缺失、歧义或过于复杂时仍需选择。
+- 采用所选外轮廓，不做底面元件避空，适用于底面无元件的裸板。单个轮廓最多 5000 点；单文件最多 32 MB，解压累计最多 64 MB。
+- PCB 厚度默认 1 mm，需要按实物确认。钢网与 PCB 均靠左下基准，间隙仅向右、上增加。
+- 导出前检查单个实体及参考体积干涉。实际打印后仍需试装，确认板面平齐、方向和焊盘对位，再用胶带固定钢网。
+
+## 测试
+
+```sh
+npm test
+npx playwright install chromium
+npm run build
+npm run test:browser
+```
+
+测试使用合成数据及上述公开 ZIP，无需私人样本。浏览器测试验证仓库子路径下的资源加载、文件导入、下载、参数修改、手机布局、无 WebGL 降级，以及无法识别板框时禁止导出。测试输出在 `tmp/`，不会提交到 Git。
+
+2026-11-29 的本地公开语料复测覆盖 13 个仓库、33 组输入（含格式样例及负对照）：23 组能读取候选轮廓，11 组自动选中 PCB 板框；9 组没有可用闭合外框，1 组 EAGLE 作业配置明确拒绝。外部样本均未提供可自动确认的一对钢网与 PCB 外框，因此没有计为完整夹具生成成功。原文件、许可记录、校验值及逐项结果保存在本地 `tmp/`，没有随源码再分发。
+
+兼容性核对来源：[Ucamco Gerber 规范（旧式单位指令）](https://www.ucamco.com/files/downloads/file_en/399/the-gerber-file-format-specification-revision-2020-09_en.pdf)、[NightIoT CAM / Gerber 固定版本](https://github.com/nightseas/NightIoT/tree/7f80d9f757da62298e1edabe6072517b9be067e4/Hardware/NightIoT_uBus_Sensor_AMG_PIR)、[Open-Source-RKS CAM / Eagle 固定版本](https://github.com/fryefryefrye/Open-Source-RKS/tree/455796985776fdc8e76efb8511591af76643fb4d/PCB)。这些是已验证的样本覆盖范围，不代表所有版本、图元均已支持。
+
+## 项目结构
+
+```text
+.github/workflows/  GitHub Pages 自动部署
+public/            静态资源
+src/               文件解析、建模和网页界面
+tests/             核心与浏览器测试
+scripts/           测试用静态服务器
+```
+
+主要依赖：Three.js、Manifold WASM、fflate、Vite。第三方依赖许可证见对应 npm 包。
