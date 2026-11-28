@@ -1,8 +1,10 @@
 import { parameters } from './parameters.js';
+import { readPreference, systemLanguage } from './preferences.js';
 
 // Chinese source messages remain stable for parser consumers. Translate only
 // complete known messages/templates; file and layer names are opaque values.
 export const messages = [
+  ['语言','Language'],['外观','Theme'],['跟随系统','System'],['自动（系统）','Auto (system)'],['浅色','Light'],['深色','Dark'],
   ['钢网到夹具','Stencil to fixture'],
   ['从制造文件，到你的工作台。','From manufacturing files to your workbench.'],
   ['项目链接','Project links'],['浏览器本地处理','Processed in your browser'],['GitHub 开源 ↗','GitHub ↗'],
@@ -155,6 +157,6 @@ export function translate(message,lang='zh') {
 }
 
 export function initialLanguage(storage, browserLanguage='zh') {
-  try {const saved=storage?.getItem('stencil2fixture-language');if(['zh','en'].includes(saved))return saved;}catch{}
-  return browserLanguage.toLowerCase().startsWith('zh')?'zh':'en';
+  const mode=readPreference(storage,'stencil2fixture-language-mode',['auto','zh','en']);
+  return mode==='auto'?systemLanguage(browserLanguage):mode;
 }

@@ -246,3 +246,49 @@ test('英文手机布局和禁用语言存储仍可导入、切换和导出',asy
   await page.locator('#language').selectOption('zh');await expect(page.locator('#status')).toContainText('示例模型已生成');
   await expect(page.locator('#download-stl')).toBeEnabled();
 });
+
+
+test('自动语言随浏览器偏好变化，手动选择优先且可恢复自动',async({page})=>{
+  // The old release saved automatic detection too; do not lock that snapshot in.
+  await page.addInitScript(()=>localStorage.setItem('stencil2fixture-language','en'));
+  await page.goto('./');await expect(page.locator('#language')).toHaveValue('auto');await expect(page.locator('html')).toHaveAttribute('lang','zh-CN');
+  await page.locator('#demo').click();await expect(page.locator('#download-stl')).toBeEnabled();
+  const original=await downloadBytes(page,'#download-stl');
+  const changeLanguages=values=>page.evaluate(values=>{Object.defineProperty(navigator,'languages',{configurable:true,get:()=>values});window.dispatchEvent(new Event('languagechange'));},values);
+  await changeLanguages(['en-US','zh-CN']);await expect(page.locator('#demo')).toHaveText('Load example');
+  await expect(page.locator('#language')).toHaveValue('auto');await expect(page.locator('#status')).toContainText('Example generated');
+  await page.locator('#language').selectOption('zh');await changeLanguages(['en-GB']);await expect(page.locator('html')).toHaveAttribute('lang','zh-CN');
+  await page.locator('#language').selectOption('auto');await expect(page.locator('html')).toHaveAttribute('lang','en');
+  await changeLanguages(['fr-FR','zh-TW']);await expect(page.locator('html')).toHaveAttribute('lang','zh-CN');
+  expect((await downloadBytes(page,'#download-stl')).equals(original)).toBe(true);
+  await page.reload();await expect(page.locator('#language')).toHaveValue('auto');
+});
+
+test('默认深色跟随系统、手动覆盖可记住，主题切换不改变模型和报错',async({page})=>{
+  await page.emulateMedia({colorScheme:'dark'});await page.goto('./');
+  await expect(page.locator('#theme')).toHaveValue('auto');await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await expect(page.locator('.panel').first()).toHaveCSS('background-color','rgb(25, 38, 48)');
+  await page.locator('#demo').click();await expect(page.locator('#download-stl')).toBeEnabled();const original=await downloadBytes(page,'#download-stl');
+  await page.emulateMedia({colorScheme:'light'});await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  await page.locator('#theme').selectOption('dark');await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  expect((await downloadBytes(page,'#download-stl')).equals(original)).toBe(true);
+  await page.locator('#pcbThickness').fill('1.6');await expect(page.locator('#status')).toContainText('3.4 mm');
+  await page.locator('#theme').selectOption('light');await expect(page.locator('#baseThickness')).toHaveAttribute('aria-invalid','true');
+  await page.emulateMedia({colorScheme:'dark'});await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  await page.reload();await expect(page.locator('#theme')).toHaveValue('light');await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  await page.locator('#theme').selectOption('auto');await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.reload();await expect(page.locator('#theme')).toHaveValue('auto');await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.locator('#language').selectOption('en');await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:'tmp/web-dark-mobile.png',fullPage:true});
+});
+
+test('禁用存储时语言和深色仍能跟随系统',async({page})=>{
+  await page.addInitScript(()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('disabled');}});});
+  await page.emulateMedia({colorScheme:'dark'});await page.goto('./');await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.emulateMedia({colorScheme:'light'});await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  await page.locator('#theme').selectOption('dark');await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+  await page.locator('#theme').selectOption('auto');await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  await page.evaluate(()=>{Object.defineProperty(navigator,'languages',{get:()=>['en-US']});window.dispatchEvent(new Event('languagechange'));});
+  await expect(page.locator('#demo')).toHaveText('Load example');
+});

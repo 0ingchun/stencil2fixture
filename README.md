@@ -13,11 +13,15 @@
 
 支持三维预览、平面定位图，以及 STL、SVG 和 JSON 检查报告导出。“载入示例”直接读取下方可下载的公开样本 ZIP，使用与手动上传相同的解析和建模流程。
 
-右上角可切换 **中文 / English**，首次按浏览器语言选择，并记住后续选择。切换语言会保留已导入文件、轮廓选择、打印参数及生成模型。按钮、表单、解析诊断和纠正提示均随语言切换；原始文件名、图层名和 JSON 报告字段名保持原样。
+右上角语言默认选择 **自动（系统）**，按浏览器语言偏好使用中文或 English，并在浏览器发出语言变化事件时自动切换。可手动选择中文或 English，或切回自动；手动选择会被记住。切换语言会保留已导入文件、轮廓选择、打印参数及生成模型。按钮、表单、解析诊断和纠正提示均随语言切换；原始文件名、图层名和 JSON 报告字段名保持原样。
 
 参数报错使用与输入项完全一致的名称，标红相关选项并自动展开“调整间隙与底座”，可点击提示中的按钮直接定位。例如 PCB 实际厚度为 1.6 mm、PCB 槽下额外深度为 1 mm 时，会提示将“支撑面高度”增加至至少 3.4 mm，保证槽底保留 0.8 mm；不应为了消除报错而修改实测板厚。
 
-**English:** Use the **中文 / English** selector in the header. Your language choice is remembered; switching preserves imported files, selected outlines, settings and the generated model. Validation messages use the exact field labels, highlight the relevant controls, open advanced settings when needed, and provide buttons that jump to each setting. For example, a 1.6 mm PCB with 1 mm extra slot depth requires a **Support height** of at least 3.4 mm. Keep **PCB thickness** equal to the measured board thickness. File names, layer names and JSON report keys retain their original values.
+**English:** Language defaults to **Auto (system)** and follows the browser’s language preferences, updating on language-change events. You can choose 中文 or English manually, or return to Auto. Your choice is remembered; switching preserves imported files, selected outlines, settings and the generated model. Validation messages use the exact field labels, highlight the relevant controls, open advanced settings when needed, and provide buttons that jump to each setting. For example, a 1.6 mm PCB with 1 mm extra slot depth requires a **Support height** of at least 3.4 mm. Keep **PCB thickness** equal to the measured board thickness. File names, layer names and JSON report keys retain their original values.
+
+外观默认 **跟随系统**，随系统浅色 / 深色变化即时更新，也可手动选择浅色或深色并记住选择。语言和主题切换都不会重置文件或打印参数。旧版本自动保存的语言快照不再阻止自动语言切换。
+
+**Theme:** Defaults to **System**, follows light/dark changes immediately, and supports remembered **Light / Dark** overrides. Theme changes preserve your files and print settings.
 
 ## 公开测试文件
 

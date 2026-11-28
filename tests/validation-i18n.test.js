@@ -49,4 +49,7 @@ test('语言设置优先于浏览器语言，禁用存储时仍能选用语言',
   assert.equal(initialLanguage({getItem:()=> 'zh'},'en-US'),'zh');
   assert.equal(initialLanguage({getItem:()=> 'invalid'},'en-US'),'en');
   assert.equal(initialLanguage({getItem:()=>{throw new Error('blocked');}},'zh-TW'),'zh');
+  assert.equal(initialLanguage({getItem:()=> 'auto'},['fr-FR','zh-HK','en-US']),'zh');
+  assert.equal(initialLanguage({getItem:()=> null},['ja-JP','en-GB','zh-CN']),'en');
+  assert.equal(initialLanguage({getItem:()=> null},['ja-JP']),'en');
 });

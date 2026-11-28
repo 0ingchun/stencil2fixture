@@ -5,11 +5,12 @@ import { fileAccept } from './file-types.js';
 import { missingOutlineMessage } from './import-guidance.js';
 import { parameters, fieldLabel, ValidationError, validationMessage, validationHint } from './parameters.js';
 import { translate } from './i18n.js';
-import { language, setLanguage, setText, setAttribute, localizedOption, bindStaticText } from './ui-language.js';
+import { initTheme } from './theme.js';
+import { language, languageMode, setLanguage, refreshLanguage, setText, setAttribute, localizedOption, bindStaticText } from './ui-language.js';
 
 const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><rect x="8" y="9" width="8" height="6" rx="1"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/></svg>';
 document.querySelector('#app').innerHTML=`
-<header class="topbar"><a class="brand" href="./">${icon}<span>stencil2fixture<small>钢网到夹具</small></span></a><span class="topnote">从制造文件，到你的工作台。</span><nav class="header-actions" aria-label="项目链接"><span class="local-badge">浏览器本地处理</span><a class="source-link" href="https://github.com/0ingchun/stencil2fixture" target="_blank" rel="noopener noreferrer">GitHub 开源 ↗</a><select id="language" class="language-select" aria-label="Language / 语言"><option value="zh">中文</option><option value="en">English</option></select></nav></header>
+<header class="topbar"><a class="brand" href="./">${icon}<span>stencil2fixture<small>钢网到夹具</small></span></a><span class="topnote">从制造文件，到你的工作台。</span><nav class="header-actions" aria-label="项目链接"><span class="local-badge">浏览器本地处理</span><a class="source-link" href="https://github.com/0ingchun/stencil2fixture" target="_blank" rel="noopener noreferrer">GitHub 开源 ↗</a><label class="preference-control"><span>语言</span><select id="language" class="language-select" aria-label="Language / 语言"><option value="auto">自动（系统）</option><option value="zh">中文</option><option value="en">English</option></select></label><label class="preference-control"><span>外观</span><select id="theme" class="language-select" aria-label="外观"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></nav></header>
 <main>
   <section class="intro"><div><p class="eyebrow">CAM / GERBER TO 3D PRINT</p><h1>为你的钢网，生成专属夹具。</h1><p>上传文件，自动读取外框与 PCB 位置。确认板厚，即可导出打印模型。</p></div><button id="demo" class="button subtle">载入示例</button></section>
   <div class="workspace">
@@ -189,5 +190,7 @@ $('#download-svg').onclick=()=>{if(result)download(svgText,'image/svg+xml','sten
 
 // Apply translations without recreating inputs, reimporting files or rebuilding geometry.
 bindStaticText(document.querySelector('#app'));
-$('#language').value=language;setLanguage(language);
-$('#language').onchange=e=>{setLanguage(e.target.value);if(result)makePlan(result);};
+$('#language').value=languageMode;refreshLanguage();
+$('#language').onchange=e=>setLanguage(e.target.value);
+window.addEventListener('stencil2fixture-languagechange',()=>{if(result)makePlan(result);});
+initTheme();

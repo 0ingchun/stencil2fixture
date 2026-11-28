@@ -1,8 +1,12 @@
 import { initialLanguage, translate } from './i18n.js';
+import { readPreference, systemLanguage } from './preferences.js';
 
 let storage;
 try { storage=globalThis.localStorage; }catch{}
-export let language=initialLanguage(storage,navigator.language);
+// The previous key also stored automatically detected languages. A dedicated
+// mode key avoids treating that old snapshot as an explicit user override.
+export let languageMode=readPreference(storage,'stencil2fixture-language-mode',['auto','zh','en']);
+export let language=initialLanguage(storage,navigator.languages?.length?navigator.languages:navigator.language);
 const bindings=new Map(), attributes=new Map();
 let cleanupQueued=false;
 function cleanupLater(){
@@ -34,8 +38,12 @@ export function bindStaticText(root) {
   }
 }
 export function setLanguage(value) {
-  language=value==='en'?'en':'zh';
-  try {storage?.setItem('stencil2fixture-language',language);}catch{}
+  languageMode=['zh','en'].includes(value)?value:'auto';
+  try {storage?.setItem('stencil2fixture-language-mode',languageMode);}catch{}
+  refreshLanguage();
+}
+export function refreshLanguage() {
+  language=languageMode==='auto'?systemLanguage(navigator.languages?.length?navigator.languages:navigator.language):languageMode;
   for(const [node,source] of bindings) {
     if(!node.isConnected){bindings.delete(node);continue;}
     node.textContent=resolve(source);
@@ -49,4 +57,6 @@ export function setLanguage(value) {
   document.querySelector('meta[name="description"]').content=language==='en'
     ?'Convert stencil CAM / Gerber files to 3D-printable solder paste fixtures in your browser. Detect outlines and generate STL locally.'
     :'在浏览器中将钢网 CAM / Gerber 转换成可 3D 打印的刷锡膏夹具。自动识别轮廓，本地生成 STL。';
+  window.dispatchEvent(new Event('stencil2fixture-languagechange'));
 }
+window.addEventListener('languagechange',()=>{if(languageMode==='auto')refreshLanguage();});
