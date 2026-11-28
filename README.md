@@ -8,10 +8,16 @@
 
 1. 上传钢网 ZIP、CAM 或多个 Gerber 文件。
 2. 自动识别钢网外框与 PCB 板框，优先使用 Gerber 图层属性及板框层名；重复外框会合并，存在唯一包含关系时自动配对。缺少明确板框层时，可从同一 CAM 的混合图层推测唯一外框；页面会注明“已推测板框”，请核对板边及尺寸。有多个候选时选择实际使用的轮廓。
-3. 确认 PCB 实际厚度，按需调整打印间隙、底座高度和取件槽。
+3. 确认“PCB 实际厚度”，按需调整总间隙、“支撑面高度”和取件槽。
 4. 检查预览，下载 STL，以 **毫米（mm）** 导入切片软件。
 
 支持三维预览、平面定位图，以及 STL、SVG 和 JSON 检查报告导出。“载入示例”直接读取下方可下载的公开样本 ZIP，使用与手动上传相同的解析和建模流程。
+
+右上角可切换 **中文 / English**，首次按浏览器语言选择，并记住后续选择。切换语言会保留已导入文件、轮廓选择、打印参数及生成模型。按钮、表单、解析诊断和纠正提示均随语言切换；原始文件名、图层名和 JSON 报告字段名保持原样。
+
+参数报错使用与输入项完全一致的名称，标红相关选项并自动展开“调整间隙与底座”，可点击提示中的按钮直接定位。例如 PCB 实际厚度为 1.6 mm、PCB 槽下额外深度为 1 mm 时，会提示将“支撑面高度”增加至至少 3.4 mm，保证槽底保留 0.8 mm；不应为了消除报错而修改实测板厚。
+
+**English:** Use the **中文 / English** selector in the header. Your language choice is remembered; switching preserves imported files, selected outlines, settings and the generated model. Validation messages use the exact field labels, highlight the relevant controls, open advanced settings when needed, and provide buttons that jump to each setting. For example, a 1.6 mm PCB with 1 mm extra slot depth requires a **Support height** of at least 3.4 mm. Keep **PCB thickness** equal to the measured board thickness. File names, layer names and JSON report keys retain their original values.
 
 ## 公开测试文件
 

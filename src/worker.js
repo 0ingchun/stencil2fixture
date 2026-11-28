@@ -14,5 +14,5 @@ self.onmessage=async({data})=>{
     }
     const transfer=type==='build' ? ['mesh','pcbMesh','stencilMesh'].flatMap(k=>[result[k].positions.buffer,result[k].indices.buffer]):[];
     self.postMessage({id,result},transfer);
-  } catch(error) {self.postMessage({id,error:error.message||String(error)});}
+  } catch(error) {self.postMessage({id,error:{message:error.message||String(error),code:error.code,fields:error.fields,params:error.params}});}
 };

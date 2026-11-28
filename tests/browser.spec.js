@@ -188,3 +188,61 @@ test('混层板框自动生成、提示推测、报告溯源和歧义恢复',asy
   await expect(page.locator('#recognition-hint')).not.toContainText('推测');
 });
 
+
+
+test('错误定位与中英切换：标签一致、展开高级设置、保留参数并恢复导出',async({page})=>{
+  await page.goto('./');await page.locator('#demo').click();await expect(page.locator('#download-stl')).toBeEnabled();
+  const original=await downloadBytes(page,'#download-stl');
+  await page.getByLabel('PCB 实际厚度',{exact:true}).fill('1.6');
+  await expect(page.locator('#status')).toContainText('“支撑面高度”增加至至少 3.4 mm');
+  await expect(page.locator('#advanced')).toHaveAttribute('open','');
+  await expect(page.locator('#baseThickness')).toHaveAttribute('aria-invalid','true');
+  await expect(page.locator('#pcbThickness')).not.toHaveAttribute('aria-invalid','true');
+  await expect(page.locator('#stencilEarDepth')).not.toHaveAttribute('aria-invalid','true');
+  await page.getByRole('button',{name:'跳转到选项 · 支撑面高度',exact:true}).click();await expect(page.locator('#baseThickness')).toBeFocused();
+  const selected=await page.locator('#pcb-select').inputValue();
+  await page.locator('#language').selectOption('en');
+  await expect(page.locator('html')).toHaveAttribute('lang','en');
+  await expect(page.getByLabel('Support height',{exact:true})).toHaveValue('3');
+  await expect(page.locator('#status')).toContainText('Increase “Support height” to at least 3.4 mm');
+  await expect(page.locator('#baseThickness-error')).toHaveText('Increase Support height to at least 3.4 mm.');
+  await expect(page.locator('#pcbThickness')).toHaveValue('1.6');await expect(page.locator('#pcb-select')).toHaveValue(selected);
+  await page.getByRole('button',{name:'Go to setting · Support height',exact:true}).click();await expect(page.locator('#baseThickness')).toBeFocused();
+  await page.getByLabel('Support height',{exact:true}).fill('3.4');await expect(page.locator('#status')).toContainText('Example generated');
+  await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);await expect(page.locator('.field-error')).toHaveCount(0);
+  await page.locator('#reset').click();await expect(page.locator('#download-stl')).toBeEnabled();
+  expect((await downloadBytes(page,'#download-stl')).equals(original)).toBe(true);
+  const svg=(await downloadBytes(page,'#download-svg')).toString();expect(svg).toContain('Stencil and PCB alignment');
+  const uiText=await page.locator('#app').evaluate(root=>{const copy=root.cloneNode(true);copy.querySelector('#language').remove();return copy.textContent;});
+  expect(uiText).not.toMatch(/[\p{Script=Han}]/u);
+  await page.locator('#language').selectOption('zh');await expect(page.getByLabel('支撑面高度',{exact:true})).toHaveValue('3');
+  await expect(page.locator('#status')).toContainText('示例模型已生成');
+  await page.locator('#language').selectOption('en');await page.reload();await expect(page.locator('#demo')).toHaveText('Load example');
+});
+
+test('范围与轮廓报错只标记对应选项，英文解析诊断可切回中文',async({page})=>{
+  await page.goto('./');await page.locator('#language').selectOption('en');await page.locator('#demo').click();await expect(page.locator('#download-stl')).toBeEnabled();
+  await page.locator('#advanced').evaluate(el=>el.open=true);
+  await page.getByLabel('Rim height',{exact:true}).fill('0.1');await expect(page.locator('#status')).toContainText('“Rim height” is invalid');
+  await expect(page.locator('[aria-invalid="true"]')).toHaveCount(1);await expect(page.locator('#rimHeight')).toHaveAttribute('aria-invalid','true');
+  await page.getByLabel('Rim height',{exact:true}).fill('0.6');await expect(page.locator('#download-stl')).toBeEnabled();
+  await page.getByLabel('PCB clearance',{exact:true}).fill('3');await expect(page.locator('#status')).toContainText('“PCB clearance” is invalid');
+  await expect(page.locator('[aria-invalid="true"]')).toHaveCount(1);
+  await page.locator('#reset').click();await expect(page.locator('#download-stl')).toBeEnabled();
+  await page.locator('#pcb-select').selectOption(await page.locator('#stencil-select').inputValue());
+  await expect(page.locator('#status')).toContainText('cannot use the same contour');await expect(page.locator('#pcb-select')).toHaveAttribute('aria-invalid','true');
+  await page.locator('#files').setInputFiles({name:'invalid.cam',mimeType:'text/plain',buffer:Buffer.from('invalid')});
+  await expect(page.locator('#status')).toContainText('not a supported CAM350 ASCII');await expect(page.locator('#messages')).toContainText('not a supported CAM350 ASCII');
+  await page.locator('#language').selectOption('zh');await expect(page.locator('#status')).toContainText('不是支持的 CAM350');
+});
+
+test('英文手机布局和禁用语言存储仍可导入、切换和导出',async({page})=>{
+  await page.addInitScript(()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('storage disabled');}});});
+  await page.setViewportSize({width:390,height:844});await page.goto('./');await page.locator('#language').selectOption('en');
+  await page.locator('#demo').click();await expect(page.locator('#status')).toContainText('Example generated');
+  await page.locator('#view2d').click();await expect(page.locator('#plan svg')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:'tmp/web-mobile-en.png',fullPage:true});
+  await page.locator('#language').selectOption('zh');await expect(page.locator('#status')).toContainText('示例模型已生成');
+  await expect(page.locator('#download-stl')).toBeEnabled();
+});

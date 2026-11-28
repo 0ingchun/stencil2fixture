@@ -14,3 +14,13 @@ main{max-width:1550px;margin:auto;padding:38px 4.2% 24px}.intro{display:flex;ali
 @media(max-width:600px){.header-actions .local-badge{display:none}}
 .public-sample{border-top:1px solid var(--border);margin-top:14px;padding-top:12px}.public-sample a{font-size:14px;color:var(--orange);text-underline-offset:3px}.public-sample .hint{margin-top:6px}
 .field,.parameter-grid .field,summary,.view-tabs button,.viewer-action,.preview-footer,.dimensions>div,.dimensions strong,.text-button,.export-actions .text-button{font-size:14px}.usage h3,.usage p{font-size:14px}.hint,.file-summary,.output-card p:last-child,.diagnostics p,.diagnostics ul{font-size:13px}
+.language-select{padding:6px 8px;border:1px solid #cbd6dd;border-radius:5px;background:#fff;color:#405a6b;font-size:13px;max-width:100px}
+.field [aria-invalid="true"]{border:2px solid #b74426;background:#fff6f2}
+.field-error{color:#a13e27;font-size:12px;line-height:1.6;font-weight:400;overflow-wrap:anywhere}
+#error-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.error-link{background:white;border:1px solid #d6a28f;border-radius:4px;padding:6px 10px;color:#893820;font-size:13px;text-align:left}
+.error-link:hover{background:#ffe7dc}.field{scroll-margin:24px}
+html[lang="en"] .brand small{letter-spacing:.08em}html[lang="en"] .topbar{gap:20px}
+html[lang="en"] .header-actions{gap:12px}html[lang="en"] .topnote{display:none}
+@media(max-width:740px){.topbar{height:auto;min-height:74px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}.brand{min-width:0}.header-actions{gap:8px}.preview-toolbar{height:auto;min-height:58px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}.preview-footer{flex-wrap:wrap}.intro{flex-wrap:wrap}.intro .button{margin-top:0}html[lang="en"] .sidebar{display:flex;flex-direction:column}}
+@media(max-width:420px){.topbar{padding-left:16px;padding-right:16px;gap:8px}.brand{font-size:16px}.brand>svg{width:28px;height:28px}.brand{gap:8px}.header-actions{margin-left:0}.source-link,.language-select{font-size:12px}.language-select{padding:5px}.dimensions>div{flex-wrap:wrap}.export-actions{flex-wrap:wrap}}
