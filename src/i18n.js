@@ -4,6 +4,16 @@ import { readPreference, systemLanguage } from './preferences.js';
 // Chinese source messages remain stable for parser consumers. Translate only
 // complete known messages/templates; file and layer names are opaque values.
 export const messages = [
+  ['缩小平面图','Zoom out'],['放大平面图','Zoom in'],['相对适应窗口的缩放比例','Zoom relative to fit view'],
+  ['拖动平移 · 滚轮 / 双指缩放 · 橙色为左下基准','Drag to pan · Scroll / pinch to zoom · Orange: lower-left datum'],
+  ['纸张比对','Compare on paper'],['导出定位图 PNG','Export alignment PNG'],
+  ['生成后可导出带校准尺的白底位图。','Generate a model to export a white-background bitmap with calibration rulers.'],
+  ['按“实际大小 / 100%”打印，关闭“适应纸张”。先量图中横向 50 mm、纵向 10 mm 校准尺，再比对实物。图片软件若忽略分辨率，请按标注的整图尺寸设置；超出纸张时选大纸或等比例分块打印。预览缩放不影响导出。','Print at Actual size / 100%, with Fit to page off. Measure the horizontal 50 mm and vertical 10 mm rulers before comparing with the part. If your image app ignores resolution, set the full image dimensions shown here. For large drawings, use larger paper or tiled printing at 100%. Preview zoom does not affect exports.'],
+  ['整图打印尺寸（含校准尺）','Full print size (including rulers)'],
+  ['正在生成定位位图…','Generating alignment bitmap…'],
+  ['位图已导出。请按整图尺寸打印，并先核对校准尺。','Bitmap exported. Print at the full image dimensions and check the rulers first.'],
+  ['位图导出失败，请重试；也可以下载定位图 SVG。','Bitmap export failed. Try again or download the alignment SVG.'],
+  ['底座','Base'],['实线：PCB · 虚线：钢网 · 灰色：底座','Solid: PCB · Dashed: stencil · Gray: base'],
   ['钢网外框来源','Stencil outline source'],['从文件读取','Read from files'],['自定义钢网外框','Custom stencil outline'],
   ['缺少钢网外框？手动设置','Missing stencil outline? Set it manually'],
   ['宽、高请填写钢片实测尺寸；圆角半径为 0 表示直角。','Enter the measured steel sheet width and height. A corner radius of 0 gives square corners.'],

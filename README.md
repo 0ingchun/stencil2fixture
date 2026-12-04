@@ -11,7 +11,17 @@
 3. 确认“PCB 实际厚度”，按需调整总间隙、“支撑面高度”和取件槽。
 4. 检查预览，下载 STL，以 **毫米（mm）** 导入切片软件。
 
-支持三维预览、平面定位图，以及 STL、SVG 和 JSON 检查报告导出。“载入示例”直接读取下方可下载的公开样本 ZIP，使用与手动上传相同的解析和建模流程。
+支持三维预览、平面定位图，以及 STL、SVG、PNG 和 JSON 检查报告导出。“载入示例”直接读取下方可下载的公开样本 ZIP，使用与手动上传相同的解析和建模流程。所有长度输入框和识别尺寸均标有 mm 单位。
+
+## 平面缩放与纸张比对
+
+切换到“平面定位”后，可用滚轮或 + / − 按钮缩放、拖动平移，触屏支持双指缩放。“重置视角”或双击恢复完整视图；100% 表示适应预览窗口，并非屏幕实物尺寸。缩放范围为 25%–1600%，不改变参数、模型或导出比例。
+
+“纸张比对 → 导出定位图 PNG”生成白底轮廓图：PCB 为实线、钢网为虚线、底座为灰色，保留圆角和相对位置。附横向 50 mm、纵向 10 mm 校准尺，页面和文件名标明**含校准尺的整图尺寸**。通常输出 300 dpi，并写入 PNG 的物理像素密度；大图会降低分辨率以控制内存，实际 dpi 会显示，实物比例不变。
+
+打印时选择 **实际大小 / 100%**，关闭“适应纸张”；图片软件若忽略 DPI，按标注的整图宽、高设置打印尺寸。图大于可打印区域时用更大纸张或 100% 分块打印。先用尺测量两个校准尺，再与 PCB / 钢网比对；PNG 不含焊盘开口，主要核对外框、圆角和位置。此功能不等于实物打印精度验证。
+
+**Paper comparison:** Pan and zoom the 2D preview with a mouse or touch gestures. Export a white-background PNG with 50 mm horizontal and 10 mm vertical rulers, normally at 300 dpi with physical density metadata. Print at **Actual size / 100%**, disable Fit to page, and verify both rulers. If your print app ignores DPI, set the full image dimensions shown on the page and in the filename. Preview zoom does not change export scale. Large sheets use a lower displayed dpi to limit memory.
 
 右上角语言默认选择 **自动（系统）**，按浏览器语言偏好使用中文或 English，并在浏览器发出语言变化事件时自动切换。可手动选择中文或 English，或切回自动；手动选择会被记住。切换语言会保留已导入文件、轮廓选择、打印参数及生成模型。按钮、表单、解析诊断和纠正提示均随语言切换；原始文件名、图层名和 JSON 报告字段名保持原样。
 

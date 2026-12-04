@@ -57,3 +57,19 @@ html[lang="en"] .header-actions{gap:12px}html[lang="en"] .topnote{display:none}
 .custom-stencil-panel{border-top:1px solid var(--border);margin-top:14px;padding-top:2px}
 #use-custom-stencil{margin:0 0 12px;text-align:left}
 .custom-stencil-panel .parameter-grid{margin-top:12px}
+.number-wrap input{font:14px ui-monospace,"Consolas",monospace;height:auto;padding-right:56px}
+.primary-field .number-wrap input{font-size:20px;height:46px}
+.number-wrap span{top:50%;transform:translateY(-50%);right:29px}
+.dimension-value{white-space:nowrap}
+#plan{touch-action:none;cursor:grab;user-select:none;padding:45px 22px 38px}
+#plan.panning{cursor:grabbing}
+#plan-controls{position:absolute;top:10px;left:18px;display:flex;align-items:center;gap:10px;background:#1e2d38ed;border:1px solid #455661;border-radius:5px;padding:3px 5px}
+#plan-controls .viewer-action{margin:0;min-width:30px;padding:2px 8px}
+#plan-scale{font:12px ui-monospace,monospace;min-width:44px;text-align:center;color:#e0e8ee}
+#preview-caption{right:16px}
+.paper-card{margin-top:16px;padding:21px;background:white;border:1px solid var(--border);border-radius:8px}
+.paper-card .panel-heading{gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.paper-card .hint{margin-top:8px}
+#paper-size{overflow-wrap:anywhere}
+#paper-status:empty{display:none}
+[data-theme="dark"] .paper-card{background:#192630}

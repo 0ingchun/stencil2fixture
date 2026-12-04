@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { zipSync, strToU8, unzipSync } from 'fflate';
 import { demoCAM } from '../src/demo.js';
 import { mixedCAM, mixedLayers, rect } from './fixtures/mixed-layer-cam.js';
+import { crc32 } from 'node:zlib';
 
 async function downloadBytes(page,selector){
   const event=page.waitForEvent('download');await page.locator(selector).click();
@@ -10,6 +11,73 @@ async function downloadBytes(page,selector){
   for await(const chunk of stream)chunks.push(chunk);
   return Buffer.concat(chunks);
 }
+
+test('所有长度参数有 mm 后缀，错误与语言切换保留单位及准确标签',async({page})=>{
+  await page.goto('./');await page.locator('#demo').click();await expect(page.locator('#download-stl')).toBeEnabled();
+  for(const input of await page.locator('input[type="number"]').all()){
+    await expect(input.locator('..')).toHaveClass('number-wrap');await expect(input.locator('..').locator('span')).toHaveText('mm');
+  }
+  for(const value of await page.locator('.dimension-value').all())await expect(value).toContainText('mm');
+  await page.getByLabel('PCB 实际厚度',{exact:true}).fill('20');await expect(page.locator('#pcbThickness')).toHaveAttribute('aria-invalid','true');
+  await expect(page.locator('#pcbThickness')).toHaveAttribute('aria-describedby','pcbThickness-unit pcbThickness-error');
+  await page.getByLabel('PCB 实际厚度',{exact:true}).fill('1');await expect(page.locator('#download-stl')).toBeEnabled();
+  await expect(page.locator('#pcbThickness')).toHaveAttribute('aria-describedby','pcbThickness-unit');
+  await page.locator('#language').selectOption('en');await expect(page.getByLabel('PCB thickness',{exact:true})).toHaveValue('1');
+  await page.locator('#stencil-mode').selectOption('custom');await page.getByLabel('Stencil width',{exact:true}).fill('120');await page.getByLabel('Stencil height',{exact:true}).fill('80');
+  await expect(page.locator('#download-png')).toBeEnabled();await page.locator('#theme').selectOption('dark');
+  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('平面图支持滚轮、拖动、按钮和双指缩放，重置及语言切换正确且 SVG 不随视图变化',async({page})=>{
+  await page.goto('./');await page.locator('#demo').click();await expect(page.locator('#download-stl')).toBeEnabled();await page.locator('#view2d').click();
+  const originalSVG=await downloadBytes(page,'#download-svg'),initial=await page.locator('#plan svg').getAttribute('viewBox');
+  await page.locator('#plan-in').click();await expect(page.locator('#plan-scale')).toHaveText('125%');
+  await page.locator('#plan-out').click();await expect(page.locator('#plan-scale')).toHaveText('100%');
+  await page.locator('#plan').scrollIntoViewIfNeeded();const box=await page.locator('#plan').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+  await page.mouse.move(x,y);await page.mouse.wheel(0,-100);await expect(page.locator('#plan-scale')).toHaveText('128%');
+  const zoomed=await page.locator('#plan svg').getAttribute('viewBox');
+  await page.mouse.down();await page.mouse.move(x+60,y+30,{steps:4});await page.mouse.up();
+  const panned=await page.locator('#plan svg').getAttribute('viewBox');expect(panned).not.toBe(zoomed);
+  await page.locator('#language').selectOption('en');await expect(page.locator('#plan svg')).toHaveAttribute('viewBox',panned);
+  await page.locator('#language').selectOption('zh');expect((await downloadBytes(page,'#download-svg')).equals(originalSVG)).toBe(true);
+  await page.locator('#fit').click();await expect(page.locator('#plan svg')).toHaveAttribute('viewBox',initial);
+  await page.locator('#plan').scrollIntoViewIfNeeded();const touchBox=await page.locator('#plan').boundingBox(),tx=touchBox.x+touchBox.width/2,ty=touchBox.y+touchBox.height/2;
+  const cdp=await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:0,x:tx-40,y:ty},{id:1,x:tx+40,y:ty}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{id:0,x:tx-80,y:ty},{id:1,x:tx+80,y:ty}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await expect(page.locator('#plan-scale')).toHaveText('200%');await cdp.detach();
+  await page.locator('#fit').click();await expect(page.locator('#plan svg')).toHaveAttribute('viewBox',initial);
+});
+
+test('PNG 纸张导出含真实毫米密度、白底及原比例 PCB，预览缩放不改变位图',async({page})=>{
+  await page.goto('./');await expect(page.locator('#download-png')).toBeDisabled();
+  const board='%FSLAX36Y36*%%MOMM*%%ADD10C,0.1*%D10*X0Y0D02*X40000000Y0D01*X40000000Y20000000D01*X0Y20000000D01*X0Y0D01*M02*';
+  await page.locator('#files').setInputFiles({name:'board.gko',mimeType:'text/plain',buffer:Buffer.from(board)});
+  await page.locator('#use-custom-stencil').click();
+  for(const [id,value] of Object.entries({customWidth:120,customHeight:80,customRadius:5,customOffsetX:5,customOffsetY:-7}))await page.locator('#'+id).fill(String(value));
+  await expect(page.locator('#download-png')).toBeEnabled();await expect(page.locator('#paper-size')).toContainText('150 × 142 mm · 300 dpi');
+  const png=await downloadBytes(page,'#download-png');expect(png.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
+  const width=png.readUInt32BE(16),height=png.readUInt32BE(20);let ppm,count=0;
+  for(let pos=8;pos<png.length;){const size=png.readUInt32BE(pos),end=pos+size+12,type=png.toString('ascii',pos+4,pos+8);
+    if(type==='pHYs'){count++;ppm=png.readUInt32BE(pos+8);expect(png.readUInt32BE(pos+12)).toBe(ppm);expect(png[pos+16]).toBe(1);expect(png.readUInt32BE(end-4)).toBe(crc32(png.subarray(pos+4,end-4)));}pos=end;
+  }
+  expect(count).toBe(1);expect(ppm).toBe(11811);expect(Math.abs(width*1000/ppm-150)).toBeLessThan(.05);expect(Math.abs(height*1000/ppm-142)).toBeLessThan(.05);
+  const pixels=await page.evaluate(async({base64,ppm})=>{
+    const img=new Image();img.src='data:image/png;base64,'+base64;await img.decode();
+    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+    const white=Array.from(ctx.getImageData(0,0,1,1).data);
+    // The 40 x 20 mm PCB starts at (60,57) mm in the full page; read its top edge.
+    const y=Math.round(57*ppm/1000),row=ctx.getImageData(0,y,c.width,1).data,hits=[];
+    for(let x=Math.round(58*ppm/1000);x<Math.round(102*ppm/1000);x++)if(row[x*4]<80&&row[x*4+1]<80&&row[x*4+2]<80)hits.push(x);
+    return {white,edge:(Math.max(...hits)-Math.min(...hits))*1000/ppm};
+  },{base64:png.toString('base64'),ppm});
+  expect(pixels.white).toEqual([255,255,255,255]);expect(Math.abs(pixels.edge-40)).toBeLessThan(.3);
+  await page.locator('#view2d').click();await page.locator('#plan-in').click();await page.locator('#plan-in').click();
+  expect((await downloadBytes(page,'#download-png')).equals(png)).toBe(true);
+  await page.locator('#language').selectOption('en');await expect(page.locator('#paper-size')).toContainText('Full print size');await expect(page.locator('#download-png')).toHaveText('Export alignment PNG');
+  await page.locator('#customRadius').fill('60');await expect(page.locator('#download-png')).toBeDisabled();
+});
 
 test('载入示例与上传同一公开 ZIP 的 STL 字节和几何报告一致',async({page})=>{
   await page.goto('./');
