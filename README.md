@@ -37,6 +37,10 @@
 
 只有 PCB 板框、没有钢片外框时，可在“识别结果”将“钢网外框来源”切换为“自定义钢网外框”，或点击“缺少钢网外框？手动设置”。填写钢片实测宽、高和圆角半径（0 为直角）；宽、高不会从 PCB 尺寸自动猜测。
 
+“钢网厚度”默认 **0.12 mm**，支持 0.01–5 mm，请按实物修改。开启“显示 PCB / 钢网参考”可查看实际输入厚度的钢网模型；厚度参与参考体积干涉检查，并记录在 JSON 的 `source.stencil.thickness` 和 `parameters.stencilThickness` 中。钢网放在支撑面上，厚度改变不会改变底座 STL 或平面图；PCB 槽深仍由“PCB 实际厚度”决定，挡边高度保持独立设置。文件外框模式继续使用 0.12 mm 的参考厚度，未从二维文件推断实际厚度。
+
+**Stencil thickness:** In custom mode, enter the measured thickness in mm (default 0.12; range 0.01–5). It controls the 3D stencil reference and interference check, and is saved in the JSON report. The base STL and 2D outlines remain unchanged; PCB thickness controls the pocket depth. File mode uses an assumed 0.12 mm reference thickness.
+
 PCB 中心默认与钢网中心对齐。X / Y 偏移表示 PCB 中心相对钢网中心的位置，正 X 向右，正 Y 向上，单位 mm；“恢复中心对齐”将两项置零。中心按 PCB 外框的包围框计算。预览、STL、SVG 和 JSON 报告使用相同的轮廓和相对位置，报告注明外框为自定义及其参数。圆角过大、PCB 越界或定位槽越界会提示对应输入项并禁用导出。
 
 此模式仍需有效 PCB 板框。切回“从文件读取”恢复原始文件坐标；重新导入文件会退出自定义模式并清空自定义尺寸，避免误用上一块钢片的设置。打印参数仍保留。自定义外框和居中仅是用户指定的位置，需按实际钢网开口核对。

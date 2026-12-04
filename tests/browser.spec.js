@@ -12,6 +12,26 @@ async function downloadBytes(page,selector){
   return Buffer.concat(chunks);
 }
 
+test('自定义钢网厚度具有单位、校验和英文标签，传入模型报告并在重新导入时重置',async({page})=>{
+  await page.goto('./');await page.locator('#demo').click();await expect(page.locator('#download-stl')).toBeEnabled();
+  await page.locator('#stencil-mode').selectOption('custom');
+  await page.locator('#customWidth').fill('120');await page.locator('#customHeight').fill('120');
+  const input=page.getByLabel('钢网厚度',{exact:true});await expect(input).toHaveValue('0.12');
+  await expect(input.locator('..').locator('span')).toHaveText('mm');await expect(page.locator('#download-stl')).toBeEnabled();
+  const base=await downloadBytes(page,'#download-stl');
+  await input.fill('0.3');await expect(page.locator('#download-stl')).toBeEnabled();await page.locator('#show-refs').check();
+  const report=JSON.parse((await downloadBytes(page,'#download-report')).toString());
+  expect(report.source.stencil.thickness).toBe(.3);expect(report.parameters.stencilThickness).toBe(.3);expect(report.interference).toBeLessThan(.001);
+  expect((await downloadBytes(page,'#download-stl')).equals(base)).toBe(true);
+  await input.fill('');await expect(input).toHaveAttribute('aria-invalid','true');await expect(page.locator('#download-png')).toBeDisabled();
+  await page.locator('#language').selectOption('en');await expect(page.locator('#status')).toContainText('Stencil thickness');
+  await page.getByLabel('Stencil thickness',{exact:true}).fill('0');await expect(page.locator('#status')).toContainText('0.01');
+  await page.getByLabel('Stencil thickness',{exact:true}).fill('0.3');await expect(page.locator('#download-stl')).toBeEnabled();
+  await page.locator('#stencil-mode').selectOption('file');await expect(page.locator('#download-stl')).toBeEnabled();
+  const file=JSON.parse((await downloadBytes(page,'#download-report')).toString());expect(file.parameters.stencilThickness).toBe(.12);
+  await page.locator('#demo').click();await expect(page.locator('#download-stl')).toBeEnabled();await expect(page.locator('#customThickness')).toHaveValue('0.12');
+});
+
 test('所有长度参数有 mm 后缀，错误与语言切换保留单位及准确标签',async({page})=>{
   await page.goto('./');await page.locator('#demo').click();await expect(page.locator('#download-stl')).toBeEnabled();
   for(const input of await page.locator('input[type="number"]').all()){

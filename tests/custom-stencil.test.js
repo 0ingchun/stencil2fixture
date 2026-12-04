@@ -8,8 +8,27 @@ import { customStencilParameters, validationMessage } from '../src/parameters.js
 
 const m=await Module();m.setup();
 const pcb={points:[[100,-287],[193,-287],[193,-200],[100,-200]]};
-const options={customWidth:120,customHeight:120,customRadius:3,customOffsetX:0,customOffsetY:0};
+const options={customWidth:120,customHeight:120,customThickness:0.12,customRadius:3,customOffsetX:0,customOffsetY:0};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<0.0001,`${a} != ${b}`);
+
+test('钢网实测厚度用于参考实体和报告，支撑面及 PCB 定位槽保持不变',()=>{
+  let original;
+  for(const thickness of [.01,.12,.3,1.2,5]){
+    const stencil=makeCustomStencil(pcb,{...options,customThickness:thickness});
+    assert.equal(stencil.custom.thickness,thickness);
+    const result=buildModel(m,stencil.points,pcb.points,{stencilThickness:stencil.custom.thickness});
+    const z=Array.from(result.stencilMesh.positions).filter((_,i)=>i%3===2);
+    close(Math.min(...z),result.report.parameters.baseThickness);close(Math.max(...z)-Math.min(...z),thickness);
+    assert.equal(result.report.parameters.stencilThickness,thickness);assert.ok(result.report.interference<.001);
+    const stl=new Uint8Array(binarySTL(result.mesh));if(original)assert.deepEqual(stl,original);else original=stl;
+  }
+  const stencil=makeCustomStencil(pcb,options);
+  for(const value of [0,-1,NaN,Infinity,5.01]){
+    assert.throws(()=>makeCustomStencil(pcb,{...options,customThickness:value}),e=>e.fields[0]==='customThickness');
+    assert.throws(()=>buildModel(m,stencil.points,pcb.points,{stencilThickness:value}),e=>e.fields[0]==='customThickness');
+  }
+  assert.ok(!customStencilError({code:'outside'}).fields.includes('customThickness'));
+});
 
 test('自定义圆角钢网以 PCB 包围框中心对齐，保持 PCB 原坐标且生成闭合单实体',()=>{
   const original=JSON.stringify(pcb), stencil=makeCustomStencil(pcb,options);

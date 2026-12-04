@@ -70,6 +70,9 @@ for(const [key,p] of Object.entries(customStencilParameters)) {
   const title=document.createElement('span');setText(title,p.zh);label.append(title);
   const input=document.createElement('input');Object.assign(input,{id:key,type:'number',min:p.min,max:p.max,step:p.step,value:p.value});input.dataset.customStencil='';label.append(input);$('#custom-stencil-fields').append(label);
 }
+const thicknessHint=document.createElement('p');thicknessHint.className='hint';
+setText(thicknessHint,'钢网厚度默认 0.12 mm，请按实物修改。厚度用于三维钢网参考模型及干涉检查，并写入报告；PCB 槽深由“PCB 实际厚度”决定。');
+$('#custom-stencil-fields').after(thicknessHint);
 // Use the same unit suffix for every length input, including custom geometry.
 for(const input of document.querySelectorAll('input[type="number"]')) {
   let wrap=input.closest('.number-wrap');
@@ -194,6 +197,7 @@ async function generate(rev,a,b){
   try {
     if(a.id===b.id)throw new ValidationError('same',['stencil-select','pcb-select']);
     const options=Object.fromEntries([...document.querySelectorAll('[data-param]')].map(el=>[el.id,el.value===''?NaN:Number(el.value)]));
+    if(a.custom)options.stencilThickness=a.custom.thickness;
     const data=await request('build',{stencil:a.points,pcb:b.points,options});if(rev!==revision)return;
     result=data;result.report.source={stencil:a.custom?{type:'custom',...a.custom}:{file:a.file,layer:a.name,contour:a.index},pcb:{file:b.file,layer:b.name,contour:b.index,inferred:!!b.inference,inference:b.inference??null},demo:isDemo};
     $('#empty').hidden=true;viewer?.show(data);viewer?.references($('#show-refs').checked);makePlan(data);

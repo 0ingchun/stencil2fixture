@@ -1,6 +1,6 @@
 import { area, bounds, clean } from './contours.js';
 
-import { defaults, validateParameters, ValidationError } from './parameters.js';
+import { defaults, customStencilParameters, validateParameters, ValidationError } from './parameters.js';
 export { defaults } from './parameters.js';
 
 function validPolygon(p, label) {
@@ -18,8 +18,11 @@ function validPolygon(p, label) {
 }
 
 export function buildModel(module, stencilInput, pcbInput, options = {}) {
-  const cfg = { ...defaults, ...options };
+  const thicknessParameter=customStencilParameters.customThickness;
+  const cfg = { ...defaults, stencilThickness:thicknessParameter.value, ...options };
   validateParameters(cfg);
+  if(!Number.isFinite(cfg.stencilThickness)||cfg.stencilThickness<thicknessParameter.min||cfg.stencilThickness>thicknessParameter.max)
+    throw new ValidationError('range',['customThickness'],{min:thicknessParameter.min,max:thicknessParameter.max});
   const sb = validPolygon(stencilInput, 'stencil-select'), pb = validPolygon(pcbInput, 'pcb-select');
   if (cfg.pcbEarRadius > Math.min(pb.width,pb.height)/3) throw new ValidationError('radius',['pcbEarRadius'],{limit:Math.floor(Math.min(pb.width,pb.height)/3*1000)/1000});
   const offset = [cfg.margin - sb.min[0], cfg.margin - sb.min[1]];
@@ -90,7 +93,7 @@ export function buildModel(module, stencilInput, pcbInput, options = {}) {
     const parts=solid.decompose(); parts.forEach(own);
     if(parts.length!==1) throw new ValidationError('disconnected',['margin','pcbEarRadius','stencilEarRadius']);
     const pcbRef=own(own(p.extrude(cfg.pcbThickness)).translate([0,0,cfg.baseThickness-cfg.pcbThickness]));
-    const steelRef=own(own(s.extrude(0.12)).translate([0,0,cfg.baseThickness]));
+    const steelRef=own(own(s.extrude(cfg.stencilThickness)).translate([0,0,cfg.baseThickness]));
     const interference=Math.abs(own(solid.intersect(pcbRef)).volume())+Math.abs(own(solid.intersect(steelRef)).volume());
     if(interference>0.001) throw new ValidationError('interference',['pcbGap','stencilGap','stencil-select','pcb-select']);
     function meshOf(m) {

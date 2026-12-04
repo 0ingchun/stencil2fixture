@@ -4,6 +4,7 @@ import { readPreference, systemLanguage } from './preferences.js';
 // Chinese source messages remain stable for parser consumers. Translate only
 // complete known messages/templates; file and layer names are opaque values.
 export const messages = [
+  ['钢网厚度默认 0.12 mm，请按实物修改。厚度用于三维钢网参考模型及干涉检查，并写入报告；PCB 槽深由“PCB 实际厚度”决定。','Stencil thickness defaults to 0.12 mm; enter the measured value. It sets the 3D stencil reference thickness, is used in interference checks and is recorded in the report. PCB thickness determines the PCB pocket depth.'],
   ['缩小平面图','Zoom out'],['放大平面图','Zoom in'],['相对适应窗口的缩放比例','Zoom relative to fit view'],
   ['拖动平移 · 滚轮 / 双指缩放 · 橙色为左下基准','Drag to pan · Scroll / pinch to zoom · Orange: lower-left datum'],
   ['纸张比对','Compare on paper'],['导出定位图 PNG','Export alignment PNG'],

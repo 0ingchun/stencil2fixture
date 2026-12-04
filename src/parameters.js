@@ -15,6 +15,7 @@ export const defaults=Object.fromEntries(Object.entries(parameters).map(([id,p])
 export const customStencilParameters={
   customWidth:{zh:'钢网宽度',en:'Stencil width',min:2,max:1000,step:1,value:''},
   customHeight:{zh:'钢网高度',en:'Stencil height',min:2,max:1000,step:1,value:''},
+  customThickness:{zh:'钢网厚度',en:'Stencil thickness',min:0.01,max:5,step:0.01,value:0.12},
   customRadius:{zh:'钢网圆角半径',en:'Stencil corner radius',min:0,max:500,step:0.5,value:0},
   customOffsetX:{zh:'PCB 中心偏移 X',en:'PCB center offset X',min:-1000,max:1000,step:0.5,value:0},
   customOffsetY:{zh:'PCB 中心偏移 Y',en:'PCB center offset Y',min:-1000,max:1000,step:0.5,value:0},
