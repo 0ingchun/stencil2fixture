@@ -3,9 +3,11 @@ import { defaults, binarySTL } from './model.js';
 import { createViewer } from './viewer.js';
 import { fileAccept } from './file-types.js';
 import { missingOutlineMessage } from './import-guidance.js';
-import { parameters, fieldLabel, ValidationError, validationMessage, validationHint } from './parameters.js';
+import { parameters, customStencilParameters, fieldLabel, ValidationError, validationMessage, validationHint } from './parameters.js';
 import { translate } from './i18n.js';
 import { initTheme } from './theme.js';
+import { makeCustomStencil, customStencilError } from './custom-stencil.js';
+import { bounds } from './contours.js';
 import { language, languageMode, setLanguage, refreshLanguage, setText, setAttribute, localizedOption, bindStaticText } from './ui-language.js';
 
 const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><rect x="8" y="9" width="8" height="6" rx="1"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/></svg>';
@@ -25,8 +27,11 @@ document.querySelector('#app').innerHTML=`
         <div class="public-sample"><a id="sample-download" href="./examples/sample-stencil.zip" download="sample-stencil.zip">下载公开测试样本 ZIP</a><p class="hint">上传样本即可解析二进制 CAM 并生成夹具。示例板厚暂用 1 mm，打印前请按实物确认。</p></div>
       </section>
       <section class="panel"><div class="panel-heading"><h2>识别结果</h2><span id="recognition" class="tag">等待文件</span></div>
+        <label class="field">钢网外框来源<select id="stencil-mode"><option value="file">从文件读取</option><option value="custom">自定义钢网外框</option></select></label>
         <label class="field">钢网外框<select id="stencil-select" disabled><option value="">等待导入</option></select></label>
         <label class="field">PCB 板框<select id="pcb-select" disabled><option value="">等待导入</option></select></label>
+        <button id="use-custom-stencil" class="text-button" hidden>缺少钢网外框？手动设置</button>
+        <div id="custom-stencil-panel" class="custom-stencil-panel" hidden><p class="hint">宽、高请填写钢片实测尺寸；圆角半径为 0 表示直角。</p><div id="custom-stencil-fields" class="parameter-grid"></div><button id="center-pcb" class="text-button">恢复中心对齐</button><p class="hint">偏移表示 PCB 中心相对钢网中心的位置：正 X 向右，正 Y 向上；0 / 0 为中心对齐。请按实际钢网的开口位置核对。</p></div>
         <div class="dimensions"><div><span>钢网尺寸</span><strong id="stencil-size">—</strong></div><div><span>PCB 尺寸</span><strong id="pcb-size">—</strong></div><div><span>中心偏移 X / Y</span><strong id="pcb-offset">—</strong></div></div>
         <p id="recognition-hint" class="hint">保留文件中的共同坐标原点。若图层含多个外框，请选择实际使用的一组。</p>
       </section>
@@ -58,6 +63,11 @@ for(const [key,p] of Object.entries(parameters)) {
   const label=document.createElement('span');setText(label,p.zh);l.append(label);
   const i=document.createElement('input');Object.assign(i,{id:key,type:'number',min:p.min,max:p.max,step:p.step,value:p.value});i.dataset.param='';l.append(i);$('#advanced-fields').append(l);
 }
+for(const [key,p] of Object.entries(customStencilParameters)) {
+  const label=document.createElement('label');label.className='field';
+  const title=document.createElement('span');setText(title,p.zh);label.append(title);
+  const input=document.createElement('input');Object.assign(input,{id:key,type:'number',min:p.min,max:p.max,step:p.step,value:p.value});input.dataset.customStencil='';label.append(input);$('#custom-stencil-fields').append(label);
+}
 // Error descriptions must not become part of a control's accessible name.
 for(const input of document.querySelectorAll('.field input,.field select')) {
   const field=input.closest('.field');let label=field.firstChild;
@@ -73,7 +83,7 @@ function startWorker(){worker=new Worker(new URL('./worker.js',import.meta.url),
 function resetWorker(message){worker?.terminate();for(const task of pending.values()){clearTimeout(task.timer);task.reject(new Error(message));}pending.clear();startWorker();}
 function request(type,payload){return new Promise((resolve,reject)=>{const id=++seq;const timer=setTimeout(()=>resetWorker('文件处理超时，请减少文件或选择更简单的轮廓。'),45000);pending.set(id,{resolve,reject,timer});worker.postMessage({id,type,payload});});}
 startWorker();
-let imported=null,result=null,revision=0,importRevision=0,timer,isDemo=false,svgText='';
+let imported=null,result=null,revision=0,importRevision=0,timer,isDemo=false,svgText='',customStencil=null;
 function clearFieldErrors(){
   for(const el of document.querySelectorAll('[aria-invalid="true"]')){el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby');}
   for(const note of document.querySelectorAll('.field-error'))note.remove();
@@ -98,11 +108,23 @@ function showError(error){status(()=>error.code?validationMessage(error,language
 
 function invalidate(){clearFieldErrors();revision++;result=null;svgText='';clearTimeout(timer);for(const id of ['download-stl','download-report','download-svg'])$('#'+id).disabled=true;setText($('#output-summary'),'等待生成有效模型。');}
 function updateStats(){const a=chosen('stencil'),b=chosen('pcb');setText($('#stencil-size'),a?`${fmt(a.bounds.width)} × ${fmt(a.bounds.height)}`:'—');setText($('#pcb-size'),b?`${fmt(b.bounds.width)} × ${fmt(b.bounds.height)}`:'—');setText($('#pcb-offset'),a&&b?[0,1].map(i=>fmt((b.bounds.min[i]+b.bounds.max[i]-a.bounds.min[i]-a.bounds.max[i])/2)).join(' / '):'—');}
-function chosen(role){return imported?.items.find(c=>c.id===$(`#${role}-select`).value);}
+function isCustomStencil(){return $('#stencil-mode').value==='custom';}
+function chosen(role){return role==='stencil'&&isCustomStencil()?customStencil:imported?.items.find(c=>c.id===$(`#${role}-select`).value);}
+function updateStencilMode(){
+  const custom=isCustomStencil();$('#custom-stencil-panel').hidden=!custom;
+  $('#stencil-select').closest('.field').hidden=custom;$('#stencil-select').disabled=custom||!imported;
+  for(const input of document.querySelectorAll('[data-custom-stencil]'))input.disabled=!custom;
+  $('#use-custom-stencil').hidden=custom||!chosen('pcb')||!!chosen('stencil');
+}
+function resetCustomStencil(){
+  $('#stencil-mode').value='file';customStencil=null;
+  for(const [id,p] of Object.entries(customStencilParameters))$('#'+id).value=p.value;
+  updateStencilMode();
+}
 function updateRecognition(){
   const a=chosen('stencil'),b=chosen('pcb');
-  setText($('#recognition'),!a||!b?(imported?.items.length?'待补全轮廓':'缺少外框'):b.inference?'已推测板框':a.id===imported.selected.stencil&&b.id===imported.selected.pcb?'已自动识别':'已手动选择');
-  setText($('#recognition-hint'),b?.inference?`从“${b.name}”层推测 PCB 外框：完整包围同一 CAM 的锡膏轮廓。请核对板边及尺寸；需要时可用下拉框更正。`:'保留文件中的共同坐标原点。已选中的轮廓无需重复选择；有多个外框时可手动更正。');
+  setText($('#recognition'),a&&b&&a.custom?'自定义钢网':!a||!b?(imported?.items.length?'待补全轮廓':'缺少外框'):b.inference?'已推测板框':a.id===imported.selected.stencil&&b.id===imported.selected.pcb?'已自动识别':'已手动选择');
+  setText($('#recognition-hint'),isCustomStencil()?'钢网外框由手动参数生成，PCB 使用所选板框。请核对钢片尺寸与摆放位置。':b?.inference?`从“${b.name}”层推测 PCB 外框：完整包围同一 CAM 的锡膏轮廓。请核对板边及尺寸；需要时可用下拉框更正。`:'保留文件中的共同坐标原点。已选中的轮廓无需重复选择；有多个外框时可手动更正。');
 }
 function showMessages(){const ul=$('#messages');ul.replaceChildren();
   const messages=[...imported.messages,...imported.layers.flatMap(l=>[`${l.file.split('/').at(-1)} / ${l.name}：${l.loops.length} 个闭合轮廓，${l.open.length} 条开放路径${l.blocked?'（不可用于建模）':''}`, ...l.warnings])];
@@ -113,7 +135,7 @@ async function loadFiles(files,demo=false){
   // A loader lets the public sample use the same import lifecycle, including
   // invalidation and revision checks if another file is chosen during fetch.
   if(typeof files!=='function')files=Array.from(files);
-  const token=++importRevision;invalidate();isDemo=demo;imported=null;viewer?.clear();$('#plan').replaceChildren();$('#empty').hidden=false;
+  const token=++importRevision;invalidate();isDemo=demo;imported=null;resetCustomStencil();viewer?.clear();$('#plan').replaceChildren();$('#empty').hidden=false;
   for(const role of ['stencil','pcb']){$(`#${role}-select`).replaceChildren(localizedOption('正在解析…',''));$(`#${role}-select`).disabled=true;}
   updateStats();setText($('#recognition'),'解析中');setText($('#preview-label'),'解析中');status('正在读取文件与拼接闭合轮廓…','busy');
   setText($('#recognition-hint'),'正在识别钢网和 PCB 外框…');
@@ -138,11 +160,22 @@ async function loadFiles(files,demo=false){
   showMessages();
   scheduleBuild();
 }
-function scheduleBuild(){invalidate();updateStats();viewer?.clear();$('#plan').replaceChildren();$('#empty').hidden=false;
-  updateRecognition();
-  const a=chosen('stencil'),b=chosen('pcb');
-  if(!a||!b){setText($('#preview-label'),'等待轮廓');status(imported?missingOutlineMessage(imported.items,{stencil:a?.id,pcb:b?.id},imported.layers):'请先导入制造文件。',imported?'error':'neutral',imported?.items.length?[...(!a?['stencil-select']:[]),...(!b?['pcb-select']:[])]:[]);return;}
-  const rev=revision;status('正在生成夹具并检查实体…','busy');setText($('#preview-label'),'生成中');
+function scheduleBuild(){
+  invalidate();customStencil=null;updateStencilMode();viewer?.clear();$('#plan').replaceChildren();$('#empty').hidden=false;
+  const pcb=chosen('pcb');let customError;
+  if(isCustomStencil()&&pcb){
+    try {customStencil=makeCustomStencil(pcb,Object.fromEntries([...document.querySelectorAll('[data-custom-stencil]')].map(el=>[el.id,el.value===''?NaN:Number(el.value)])));}
+    catch(error){customError=error;}
+  }
+  updateStats();updateRecognition();
+  if(customError){showError(customError);setText('#preview-label','需要调整');return;}
+  const a=chosen('stencil'),b=pcb;
+  if(!a||!b){
+    setText('#preview-label','等待轮廓');
+    const message=isCustomStencil()&&!b?'自定义钢网需要先选定 PCB 板框。':imported?missingOutlineMessage(imported.items,{stencil:a?.id,pcb:b?.id},imported.layers):'请先导入制造文件。';
+    status(()=>translate(message,language)+(!a&&b&&!isCustomStencil()?translate('也可以选择“自定义钢网外框”，填写钢片尺寸和 PCB 相对位置。',language):''),imported?'error':'neutral',imported?.items.length?[...(!a&&!isCustomStencil()?['stencil-select']:[]),...(!b?['pcb-select']:[])]:[]);return;
+  }
+  const rev=revision;status('正在生成夹具并检查实体…','busy');setText('#preview-label','生成中');
   timer=setTimeout(()=>generate(rev,a,b),180);
 }
 async function generate(rev,a,b){
@@ -150,18 +183,20 @@ async function generate(rev,a,b){
     if(a.id===b.id)throw new ValidationError('same',['stencil-select','pcb-select']);
     const options=Object.fromEntries([...document.querySelectorAll('[data-param]')].map(el=>[el.id,el.value===''?NaN:Number(el.value)]));
     const data=await request('build',{stencil:a.points,pcb:b.points,options});if(rev!==revision)return;
-    result=data;result.report.source={stencil:{file:a.file,layer:a.name,contour:a.index},pcb:{file:b.file,layer:b.name,contour:b.index,inferred:!!b.inference,inference:b.inference??null},demo:isDemo};
+    result=data;result.report.source={stencil:a.custom?{type:'custom',...a.custom}:{file:a.file,layer:a.name,contour:a.index},pcb:{file:b.file,layer:b.name,contour:b.index,inferred:!!b.inference,inference:b.inference??null},demo:isDemo};
     $('#empty').hidden=true;viewer?.show(data);viewer?.references($('#show-refs').checked);makePlan(data);
     setText($('#preview-label'),isDemo?'示例 · mm':'你的夹具 · mm');
     const size=data.report.bounds.max.map(fmt).join(' × ');
     setText($('#output-summary'),`${size} mm · ${(data.report.volume/1000).toFixed(1)} cm³ · ${data.report.triangles.toLocaleString()} 个三角面`);
     for(const id of ['download-stl','download-report','download-svg'])$('#'+id).disabled=false;
-    status(`${isDemo?'示例模型':'夹具'}已生成：单个实体，参考模型无体积干涉。${b.inference?'PCB 板框为自动推测，请核对板边及尺寸。':''}${isDemo?'请上传自己的文件后再打印。':'请在实际打印后试装核对尺寸。'}`,'success');
-  }catch(error){if(rev!==revision)return;showError(error);setText($('#preview-label'),'需要调整');}
+    const message=`${isDemo?'示例模型':'夹具'}已生成：单个实体，参考模型无体积干涉。${b.inference?'PCB 板框为自动推测，请核对板边及尺寸。':''}${isDemo?'请上传自己的文件后再打印。':'请在实际打印后试装核对尺寸。'}`;
+    status(()=>translate(message,language)+(a.custom?translate('当前使用自定义钢网外框，请按实物核对尺寸与摆放位置。',language):''),'success');
+  }catch(error){if(rev!==revision)return;showError(a.custom?customStencilError(error):error);setText($('#preview-label'),'需要调整');}
 }
 function makePlan(data){
+  const pcbBounds=bounds(data.contours.pcb), pcbCenter=pcbBounds.min.map((v,i)=>(v+pcbBounds.max[i])/2);
   const [w,h]=data.report.bounds.max, path=p=>'M'+p.map(v=>v.map(n=>n.toFixed(5)).join(',')).join(' L')+' Z';
-  svgText=`<svg xmlns="http://www.w3.org/2000/svg" width="${w+10}mm" height="${h+10}mm" viewBox="-5 -5 ${w+10} ${h+10}"><title>${translate('钢网与 PCB 定位图，毫米；左下角为底座原点',language)}</title><g transform="translate(0 ${h}) scale(1 -1)"><rect width="${w}" height="${h}" rx="3" fill="#243c49" stroke="#7b929f" stroke-width="0.3"/><path d="${path(data.contours.stencil)}" fill="#507580" stroke="#b7cbd4" stroke-width="0.3"/><path d="${path(data.contours.pcb)}" fill="#dbb069" stroke="#ffdb9d" stroke-width="0.3"/><path d="M0,12 V0 H12" fill="none" stroke="#ee804f" stroke-width="0.8"/></g><text x="${w/2}" y="${h/2}" text-anchor="middle" fill="#17232d" font-size="3.2">PCB</text><text x="${w/2}" y="${h-1}" text-anchor="middle" fill="#dce4e8" font-size="2.8">${fmt(w)} × ${fmt(h)} mm</text></svg>`;
+  svgText=`<svg xmlns="http://www.w3.org/2000/svg" width="${w+10}mm" height="${h+10}mm" viewBox="-5 -5 ${w+10} ${h+10}"><title>${translate('钢网与 PCB 定位图，毫米；左下角为底座原点',language)}</title><g transform="translate(0 ${h}) scale(1 -1)"><rect width="${w}" height="${h}" rx="3" fill="#243c49" stroke="#7b929f" stroke-width="0.3"/><path d="${path(data.contours.stencil)}" fill="#507580" stroke="#b7cbd4" stroke-width="0.3"/><path d="${path(data.contours.pcb)}" fill="#dbb069" stroke="#ffdb9d" stroke-width="0.3"/><path d="M0,12 V0 H12" fill="none" stroke="#ee804f" stroke-width="0.8"/></g><text x="${pcbCenter[0]}" y="${h-pcbCenter[1]}" text-anchor="middle" fill="#17232d" font-size="3.2">PCB</text><text x="${w/2}" y="${h-1}" text-anchor="middle" fill="#dce4e8" font-size="2.8">${fmt(w)} × ${fmt(h)} mm</text></svg>`;
   $('#plan').innerHTML=svgText;
 }
 function setView(view){activeView=view;$('#viewer').hidden=view!=='3d';$('#plan').hidden=view!=='2d';for(const id of ['3d','2d']){$('#view'+id).classList.toggle('active',id===view);$('#view'+id).setAttribute('aria-pressed',String(id===view));}setText($('#preview-caption'),view==='3d'?'拖动旋转 · 滚轮缩放 · 右键平移':'俯视定位 · 橙色标记为左下基准');}
@@ -181,6 +216,10 @@ $('#demo').onclick=()=>loadFiles(async()=>{
   return [new File([data],'sample-stencil.zip',{type:'application/zip'})];
 },true);
 for(const role of ['stencil','pcb'])$(`#${role}-select`).onchange=scheduleBuild;
+$('#stencil-mode').onchange=scheduleBuild;
+$('#use-custom-stencil').onclick=()=>{$('#stencil-mode').value='custom';scheduleBuild();$('#customWidth').focus();};
+for(const input of document.querySelectorAll('[data-custom-stencil]'))input.addEventListener('input',scheduleBuild);
+$('#center-pcb').onclick=()=>{$('#customOffsetX').value=0;$('#customOffsetY').value=0;scheduleBuild();};
 document.querySelectorAll('[data-param]').forEach(el=>el.addEventListener('input',scheduleBuild));
 $('#reset').onclick=()=>{for(const [key,value]of Object.entries(defaults))$('#'+key).value=value;scheduleBuild();};
 $('#view3d').onclick=()=>setView('3d');$('#view2d').onclick=()=>setView('2d');$('#fit').onclick=()=>viewer?.fit();$('#show-refs').onchange=e=>viewer?.references(e.target.checked);
@@ -189,6 +228,7 @@ $('#download-report').onclick=()=>{if(result)download(JSON.stringify(result.repo
 $('#download-svg').onclick=()=>{if(result)download(svgText,'image/svg+xml','stencil2fixture-alignment.svg');};
 
 // Apply translations without recreating inputs, reimporting files or rebuilding geometry.
+updateStencilMode();
 bindStaticText(document.querySelector('#app'));
 $('#language').value=languageMode;refreshLanguage();
 $('#language').onchange=e=>setLanguage(e.target.value);

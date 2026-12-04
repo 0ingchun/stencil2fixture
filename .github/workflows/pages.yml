@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,7 +22,11 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - name: Use the runner's installed Chrome
+        run: |
+          browser_path="$(command -v google-chrome || command -v google-chrome-stable)"
+          "$browser_path" --version
+          echo "BROWSER_PATH=$browser_path" >> "$GITHUB_ENV"
       - run: npm run test:browser
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,9 +1,19 @@
-import { parameters } from './parameters.js';
+import { parameters, customStencilParameters } from './parameters.js';
 import { readPreference, systemLanguage } from './preferences.js';
 
 // Chinese source messages remain stable for parser consumers. Translate only
 // complete known messages/templates; file and layer names are opaque values.
 export const messages = [
+  ['钢网外框来源','Stencil outline source'],['从文件读取','Read from files'],['自定义钢网外框','Custom stencil outline'],
+  ['缺少钢网外框？手动设置','Missing stencil outline? Set it manually'],
+  ['宽、高请填写钢片实测尺寸；圆角半径为 0 表示直角。','Enter the measured steel sheet width and height. A corner radius of 0 gives square corners.'],
+  ['恢复中心对齐','Center PCB'],
+  ['偏移表示 PCB 中心相对钢网中心的位置：正 X 向右，正 Y 向上；0 / 0 为中心对齐。请按实际钢网的开口位置核对。','Offsets locate the PCB center relative to the stencil center: positive X is right, positive Y is up; 0 / 0 centers the PCB. Check against the actual stencil openings.'],
+  ['自定义钢网','Custom stencil'],
+  ['钢网外框由手动参数生成，PCB 使用所选板框。请核对钢片尺寸与摆放位置。','The stencil outline uses your manual settings; the PCB uses the selected contour. Check the steel sheet dimensions and placement.'],
+  ['自定义钢网需要先选定 PCB 板框。','Select a PCB outline before using a custom stencil.'],
+  ['也可以选择“自定义钢网外框”，填写钢片尺寸和 PCB 相对位置。',' You can also choose “Custom stencil outline” and enter the steel sheet dimensions and PCB offsets.'],
+  ['当前使用自定义钢网外框，请按实物核对尺寸与摆放位置。',' A custom stencil outline is in use. Verify its dimensions and placement against the actual steel sheet.'],
   ['语言','Language'],['外观','Theme'],['跟随系统','System'],['自动（系统）','Auto (system)'],['浅色','Light'],['深色','Dark'],
   ['钢网到夹具','Stencil to fixture'],
   ['从制造文件，到你的工作台。','From manufacturing files to your workbench.'],
@@ -97,7 +107,7 @@ export const messages = [
   ['文件缺少 M02 结束标记','Missing M02 end-of-file marker'],
   ['已读取文件，但没有可用于定位的闭合外框。焊盘开口和开放线不能确定钢片及 PCB 外形，请补充同一坐标系的外框文件。','Files were read, but no usable closed outlines were found. Paste openings and open paths cannot define stencil or PCB edges. Add outline files using the same coordinate system.'],
 ];
-for(const p of Object.values(parameters))messages.push([p.zh,p.en]);
+for(const p of [...Object.values(parameters),...Object.values(customStencilParameters)])messages.push([p.zh,p.en]);
 for(const demo of [false,true])for(const inferred of [false,true])messages.push([
   `${demo?'示例模型':'夹具'}已生成：单个实体，参考模型无体积干涉。${inferred?'PCB 板框为自动推测，请核对板边及尺寸。':''}${demo?'请上传自己的文件后再打印。':'请在实际打印后试装核对尺寸。'}`,
   `${demo?'Example':'Fixture'} generated: one solid, with no intersections with the reference models. ${inferred?'The PCB outline was inferred; check its edges and dimensions. ':''}${demo?'Import your own files before printing.':'Print a test and check the physical fit.'}`,

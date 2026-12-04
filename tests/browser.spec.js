@@ -307,3 +307,52 @@ test('生产页面读取嵌套 ZIP，显示 PCB 尺寸和缺钢网原因，补�
     {name:'stencil.gbr',mimeType:'text/plain',buffer:Buffer.from(outline(-10,-97,113,107))}]);
   await expect(page.locator('#status')).toContainText('Fixture generated');await expect(page.locator('#download-stl')).toBeEnabled();
 });
+
+
+test('只有 PCB 的嵌套 ZIP 可自定义圆角钢网，默认居中、偏移与报告一致',async({page})=>{
+  const board='%FSLAX36Y36*%%MOMM*%%ADD10C,0.1*%D10*X0Y-87000000D02*X93000000Y-87000000D01*X93000000Y0D01*X0Y0D01*X0Y-87000000D01*M02*';
+  const buffer=Buffer.from(zipSync({'original/board.zip':zipSync({'board.gko':strToU8(board)})}));
+  await page.goto('./');await page.locator('#files').setInputFiles({name:'nested.zip',mimeType:'application/zip',buffer});
+  await expect(page.locator('#use-custom-stencil')).toBeVisible();await page.locator('#use-custom-stencil').click();
+  await expect(page.locator('#customWidth')).toHaveAttribute('aria-invalid','true');await expect(page.locator('#download-stl')).toBeDisabled();
+  await page.getByLabel('钢网宽度',{exact:true}).fill('120');await page.getByLabel('钢网高度',{exact:true}).fill('120');
+  await page.getByLabel('钢网圆角半径',{exact:true}).fill('3');await expect(page.locator('#status')).toContainText('夹具已生成');
+  await expect(page.locator('#recognition')).toHaveText('自定义钢网');await expect(page.locator('#stencil-size')).toHaveText('120 × 120');
+  await expect(page.locator('#pcb-offset')).toHaveText('0 / 0');
+  const centered=await downloadBytes(page,'#download-stl');
+  const initial=JSON.parse((await downloadBytes(page,'#download-report')).toString());
+  expect(initial.source.stencil).toMatchObject({type:'custom',width:120,height:120,radius:3,offsetX:0,offsetY:0,center:[46.5,-43.5]});
+  expect(initial.source.pcb.file).toContain('nested.zip/original/board.zip/board.gko');
+  await page.locator('#customOffsetX').fill('5');await page.locator('#customOffsetY').fill('-7');await expect(page.locator('#download-stl')).toBeEnabled();
+  await expect(page.locator('#pcb-offset')).toHaveText('5 / -7');expect((await downloadBytes(page,'#download-stl')).equals(centered)).toBe(false);
+  const shifted=JSON.parse((await downloadBytes(page,'#download-report')).toString());expect(shifted.pcbOffset).toEqual([5,-7]);
+  expect(shifted.source.stencil).toMatchObject({offsetX:5,offsetY:-7,center:[41.5,-36.5]});
+  await page.locator('#view2d').click();const label=page.locator('#plan text').filter({hasText:/^PCB$/});
+  expect(Number(await label.getAttribute('x'))).toBeCloseTo(75,4);expect(Number(await label.getAttribute('y'))).toBeCloseTo(77,4);
+  await page.locator('#language').selectOption('en');await expect(page.getByLabel('Stencil width',{exact:true})).toHaveValue('120');
+  await expect(page.locator('#status')).toContainText('custom stencil outline');await page.locator('#center-pcb').click();
+  await expect(page.locator('#download-stl')).toBeEnabled();expect((await downloadBytes(page,'#download-stl')).equals(centered)).toBe(true);
+  await page.locator('#customRadius').fill('61');await expect(page.locator('#status')).toContainText('half the shorter stencil side');
+  await expect(page.locator('#download-stl')).toBeDisabled();await page.locator('#customRadius').fill('3');
+  await page.locator('#customOffsetX').fill('80');await expect(page.locator('#status')).toContainText('not inside the custom stencil outline');
+  await expect(page.locator('#customOffsetX')).toHaveAttribute('aria-invalid','true');await expect(page.locator('#download-stl')).toBeDisabled();
+  await page.locator('#center-pcb').click();await expect(page.locator('#download-stl')).toBeEnabled();
+  await page.locator('#theme').selectOption('dark');await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:'tmp/custom-stencil-mobile.png',fullPage:true});
+});
+
+test('自定义模式可退回文件坐标，新导入不会沿用旧钢网设置，快速修改不导出旧模型',async({page})=>{
+  await page.goto('./');await page.locator('#demo').click();await expect(page.locator('#download-stl')).toBeEnabled();
+  const original=await downloadBytes(page,'#download-stl');const selected=await page.locator('#stencil-select').inputValue();
+  await page.locator('#stencil-mode').selectOption('custom');await page.locator('#customWidth').fill('100');await page.locator('#customHeight').fill('80');
+  await expect(page.locator('#stencil-size')).toHaveText('100 × 80');await expect(page.locator('#download-stl')).toBeEnabled();
+  await page.locator('#customWidth').fill('');await expect(page.locator('#download-stl')).toBeDisabled();
+  await page.locator('#stencil-mode').selectOption('file');await expect(page.locator('#stencil-select')).toHaveValue(selected);
+  await expect(page.locator('#download-stl')).toBeEnabled();expect((await downloadBytes(page,'#download-stl')).equals(original)).toBe(true);
+  await page.locator('#stencil-mode').selectOption('custom');await page.locator('#customWidth').fill('100');await page.locator('#customOffsetX').fill('5');
+  await page.locator('#demo').click();await expect(page.locator('#status')).toContainText('示例模型已生成');
+  await expect(page.locator('#stencil-mode')).toHaveValue('file');await expect(page.locator('#customWidth')).toHaveValue('');
+  await expect(page.locator('#customOffsetX')).toHaveValue('0');await expect(page.locator('#custom-stencil-panel')).toBeHidden();
+  expect((await downloadBytes(page,'#download-stl')).equals(original)).toBe(true);
+});

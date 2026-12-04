@@ -12,14 +12,24 @@ export const parameters = {
   stencilEarDepth: {zh:'钢网取件槽深度',en:'Stencil removal slot depth',min:0,max:10,step:0.2,value:2},
 };
 export const defaults=Object.fromEntries(Object.entries(parameters).map(([id,p])=>[id,p.value]));
+export const customStencilParameters={
+  customWidth:{zh:'钢网宽度',en:'Stencil width',min:2,max:1000,step:1,value:''},
+  customHeight:{zh:'钢网高度',en:'Stencil height',min:2,max:1000,step:1,value:''},
+  customRadius:{zh:'钢网圆角半径',en:'Stencil corner radius',min:0,max:500,step:0.5,value:0},
+  customOffsetX:{zh:'PCB 中心偏移 X',en:'PCB center offset X',min:-1000,max:1000,step:0.5,value:0},
+  customOffsetY:{zh:'PCB 中心偏移 Y',en:'PCB center offset Y',min:-1000,max:1000,step:0.5,value:0},
+};
 export function fieldLabel(id,lang='zh') {
-  return parameters[id]?.[lang] ?? ({'stencil-select':{zh:'钢网外框',en:'Stencil outline'},'pcb-select':{zh:'PCB 板框',en:'PCB outline'}}[id]?.[lang]) ?? id;
+  return parameters[id]?.[lang] ?? customStencilParameters[id]?.[lang] ?? ({'stencil-mode':{zh:'钢网外框来源',en:'Stencil outline source'},'stencil-select':{zh:'钢网外框',en:'Stencil outline'},'pcb-select':{zh:'PCB 板框',en:'PCB outline'}}[id]?.[lang]) ?? id;
 }
 const number=v=>Number(v.toFixed(3));
 export function validationMessage(error,lang='zh') {
   const p=error.params||{}, f=id=>`“${fieldLabel(id,lang)}”`, field=f(error.fields?.[0]);
   const alternatives=(error.fields||[]).slice(1).map(f);
   const messages={
+    customRadius:[`${f('customRadius')}不能大于钢网宽、高较小值的一半（${p.limit} mm）。请减小圆角或增大宽、高。`,`${f('customRadius')} must not exceed half the shorter stencil side (${p.limit} mm). Reduce the radius or increase the width and height.`],
+    customOutside:[`PCB 不在自定义钢网外框内。请增大${f('customWidth')}或${f('customHeight')}，减小${f('customRadius')}，或调整${f('customOffsetX')}和${f('customOffsetY')}。`,`The PCB is not inside the custom stencil outline. Increase ${f('customWidth')} or ${f('customHeight')}, reduce ${f('customRadius')}, or adjust ${f('customOffsetX')} and ${f('customOffsetY')}.`],
+    customPocket:[`PCB 定位槽越过自定义钢网支撑区。请减小${f('pcbGap')}，增大钢网宽、高，或调整 PCB 中心偏移。`,`The PCB pocket extends beyond the custom stencil support area. Reduce ${f('pcbGap')}, increase the stencil width and height, or adjust the PCB center offsets.`],
     range:[`${field}无效，请输入 ${p.min}–${p.max} mm 之间的数值。`,`${field} is invalid. Enter a value from ${p.min} to ${p.max} mm.`],
     floor:[`定位槽及取件槽底部需保留至少 0.8 mm。请将${f('baseThickness')}增加至至少 ${p.required} mm${alternatives.length?`；或减小${alternatives.join('、')}`:''}。请勿为消除报错而修改实测的${f('pcbThickness')}。`,`Leave at least 0.8 mm below the PCB pocket and removal slots. Increase ${f('baseThickness')} to at least ${p.required} mm${alternatives.length?`, or reduce ${alternatives.join(' / ')}`:''}. Keep ${f('pcbThickness')} equal to the measured board thickness.`],
     margin:[`${f('margin')}需大于 ${p.required} mm（${f('stencilEarRadius')} + ${f('stencilGap')} + 0.8 mm）。请增加${f('margin')}或减小后两项。`,`${f('margin')} must exceed ${p.required} mm (${f('stencilEarRadius')} + ${f('stencilGap')} + 0.8 mm). Increase ${f('margin')} or reduce the other two settings.`],

@@ -23,6 +23,16 @@
 
 **Theme:** Defaults to **System**, follows light/dark changes immediately, and supports remembered **Light / Dark** overrides. Theme changes preserve your files and print settings.
 
+## 自定义钢网外框
+
+只有 PCB 板框、没有钢片外框时，可在“识别结果”将“钢网外框来源”切换为“自定义钢网外框”，或点击“缺少钢网外框？手动设置”。填写钢片实测宽、高和圆角半径（0 为直角）；宽、高不会从 PCB 尺寸自动猜测。
+
+PCB 中心默认与钢网中心对齐。X / Y 偏移表示 PCB 中心相对钢网中心的位置，正 X 向右，正 Y 向上，单位 mm；“恢复中心对齐”将两项置零。中心按 PCB 外框的包围框计算。预览、STL、SVG 和 JSON 报告使用相同的轮廓和相对位置，报告注明外框为自定义及其参数。圆角过大、PCB 越界或定位槽越界会提示对应输入项并禁用导出。
+
+此模式仍需有效 PCB 板框。切回“从文件读取”恢复原始文件坐标；重新导入文件会退出自定义模式并清空自定义尺寸，避免误用上一块钢片的设置。打印参数仍保留。自定义外框和居中仅是用户指定的位置，需按实际钢网开口核对。
+
+**Custom stencil:** Under **Detected outlines**, select **Custom stencil outline** and enter the measured width, height and corner radius. The PCB is centered by default; offsets are measured from the stencil center to the PCB bounding-box center (+X right, +Y up). **Center PCB** resets the offsets. Invalid radii and out-of-bounds placement block export. The report records the custom geometry; importing another file resets these custom settings.
+
 ## 公开测试文件
 
 [下载公开测试 ZIP](public/examples/sample-stencil.zip)。网页导入区也提供下载入口。
@@ -45,7 +55,7 @@ ZIP 仅保留二进制 CAM、钢网外框 Gerber 和 `README.txt`。已移除订
 3. 在 **Actions** 中等待 `Test and deploy GitHub Pages` 工作流完成。
 4. 从仓库的 **Pages** 页面打开网站地址。
 
-工作流会自动安装依赖、测试、构建并发布 `dist/`。后续推送自动更新网站，PR 只运行检查。其他默认分支需修改 [工作流](.github/workflows/pages.yml) 中的分支名。
+工作流会自动安装依赖、测试、构建并发布 `dist/`。构建固定使用 Ubuntu 24.04，通过运行机预装 Chrome 执行全部浏览器测试，避免再次下载浏览器及系统依赖。后续推送自动更新网站，PR 只运行检查。其他默认分支需修改 [工作流](.github/workflows/pages.yml) 中的分支名。
 
 ## 本地开发
 
@@ -72,7 +82,7 @@ npm run preview   # 预览生产构建
 - **Gerber RS-274X**：支持绝对坐标、毫米 / 英寸、零省略、直线、圆弧和区域边界。兼容旧式 `G70/G71` 单位声明及 Allegro 合并扩展块；单位冲突或中途切换明确拒绝。旋转、镜像、缩放、重复阵列、负片等未支持指令会报错。
 - **嵌套 ZIP**：可直接导入含内层 Gerber ZIP 的工程包，最多向内读取 3 层；所有内层共用 300 个条目、单文件 32 MB、累计解压 64 MB 的限制。保留完整内包路径，重复板框仍按原坐标去重。只包含 PCB 板框和锡膏层的包会显示已识别的 PCB 尺寸，并提示补充钢网外框，不会用 PCB 尺寸代替钢片尺寸。专有 `.ddw`、`.tgz` 及无后缀层文件仍不支持。
 - **ZIP 自动选层**：支持 `.oln`、`.gml`、`.gko` 等板框和 `.gtp/.gbp/.gpt/.gpb` 锡膏文件。标准 X2 与 `G04 #@!` 中的图层属性优先于文件名；`LEDStencil-Edge_Cuts.gbr` 归为 PCB 板框，项目名中的 `Stencil` 不再覆盖铜层、丝印、阻焊或锡膏的具体层名。重复轮廓必须在原始坐标中逐点一致，不能只凭宽高合并。
-- 必须提供使用同一坐标原点的钢网外框与 PCB 板框。只有焊盘开口的文件不能恢复板子外形，开放辅助线和钻孔不作为外框。
+- 使用文件外框时，必须提供使用同一坐标原点的钢网外框与 PCB 板框；缺少钢片外框时，可使用自定义外框并手动核对相对位置。只有焊盘开口的文件不能恢复板子外形，开放辅助线和钻孔不作为外框。
 - 仅有焊盘、缺少外框或部分图层不支持时，仍显示已读到的图层与原因，并说明缺少哪种轮廓；不会把焊盘包围盒当成钢片尺寸。
 - **混层板框推测**：没有明确 PCB 板框层时，在同一 CAM 中查找钢网内部、完整包围锡膏图形的现有闭合外框。至少需 3 个有效锡膏轮廓，其分布在横纵方向均覆盖候选外框的一半，且外框面积大于最大焊盘面积的 4 倍。排除文字、丝印、铜层、测量及钻孔层。仅在候选唯一且依据完整时自动选中，并在页面及 JSON 报告中标明推测来源。不会用焊盘包围盒新造板框，也不会跨文件拼接依据；缺失、歧义或过于复杂时仍需选择。
 - 采用所选外轮廓，不做底面元件避空，适用于底面无元件的裸板。单个轮廓最多 5000 点；单文件最多 32 MB，解压累计最多 64 MB。

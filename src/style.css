@@ -54,3 +54,6 @@ html[lang="en"] .header-actions{gap:12px}html[lang="en"] .topnote{display:none}
 [data-theme="dark"] .field-error{color:#ffbda4}
 [data-theme="dark"] .error-link{background:#3d2b25;border-color:#bd836c;color:#ffd0bc}
 [data-theme="dark"] .error-link:hover{background:#51392e}
+.custom-stencil-panel{border-top:1px solid var(--border);margin-top:14px;padding-top:2px}
+#use-custom-stencil{margin:0 0 12px;text-align:left}
+.custom-stencil-panel .parameter-grid{margin-top:12px}
