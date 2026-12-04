@@ -84,3 +84,35 @@ test('CAM350 已核对版本读取圆弧机械边界，未知版本和组合结�
   const pads=parseCam(cam('10.7')+'*PADS2 1\n0 0 0 0 0 0 0\n*END_PADS','board.cam')[0];assert.ok(pads.flashes);assert.match(pads.warnings.join(' '),/不完整焊盘/);
   assert.throws(()=>parseCam('{"output_type":"directory","outputs":[]}','job.cam'),/EAGLE 导出作业配置/);
 });
+
+
+test('嵌套 ZIP 读取标准板框和锡膏，重复内包不造成歧义，也不凭 PCB 造钢网',()=>{
+  const inner=zipSync({'Gerber_BoardOutlineLayer.GKO':strToU8(gerber(0,-87,93,87)),
+    'Gerber_TopPasteMaskLayer.GTP':strToU8(header+'X2000000Y-2000000D03*M02*')});
+  const data=zipSync({'original/board.zip':inner,'original/copy.ZIP':inner,'processed/project.ddw':strToU8('unsupported'),
+    'processed/ko':strToU8(gerber(0,0,93,87)),'order.json':strToU8('{}')});
+  const result=importFiles([{name:'manufacturing.zip',data}]), pcb=selected(result).pcb;
+  assert.equal(pcb.bounds.width,93);assert.equal(pcb.bounds.height,87);
+  assert.equal(pcb.file,'manufacturing.zip/original/board.zip/Gerber_BoardOutlineLayer.GKO');
+  assert.equal(result.items.filter(c=>c.duplicateOf).length,1);
+  assert.equal(result.selected.stencil,'');assert.match(result.guidance,/尚未识别钢网外框/);
+  assert.equal(result.layers.length,4);
+  const complete=importFiles([{name:'manufacturing.zip',data},file('stencil.gbr',gerber(-10,-97,113,107))]);
+  assert.ok(complete.selected.stencil);assert.ok(complete.selected.pcb);
+});
+
+test('ZIP 深度与总条目限制覆盖全部内层，不能通过分包绕过',()=>{
+  let data=zipSync({'board.gko':strToU8(gerber(0,0,30,20))});
+  for(let i=0;i<3;i++)data=zipSync({'inner.zip':data});
+  assert.ok(importFiles([{name:'outer.zip',data}]).selected.pcb);
+  data=zipSync({'inner.zip':data});assert.throws(()=>importFiles([{name:'outer.zip',data}]),/嵌套超过 3 层/);
+  const many=zipSync(Object.fromEntries(Array.from({length:151},(_,i)=>[`ignored-${i}.txt`,strToU8('x')])));
+  assert.throws(()=>importFiles([{name:'outer.zip',data:zipSync({'one.zip':many,'two.zip':many})}]),/文件数量过多/);
+});
+
+test('嵌套 ZIP 解压大小沿用单文件和累计限制',()=>{
+  const huge=zipSync({'oversize.gko':new Uint8Array(32*1024*1024+1)});
+  assert.throws(()=>importFiles([{name:'outer.zip',data:zipSync({'inner.zip':huge})}]),/64 MB/);
+  const chunk=zipSync({'large.gbr':new Uint8Array(22*1024*1024)});
+  assert.throws(()=>importFiles([{name:'outer.zip',data:zipSync({'a.zip':chunk,'b.zip':chunk,'c.zip':chunk})}]),/64 MB/);
+});

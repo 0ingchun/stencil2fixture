@@ -292,3 +292,18 @@ test('禁用存储时语言和深色仍能跟随系统',async({page})=>{
   await page.evaluate(()=>{Object.defineProperty(navigator,'languages',{get:()=>['en-US']});window.dispatchEvent(new Event('languagechange'));});
   await expect(page.locator('#demo')).toHaveText('Load example');
 });
+
+
+test('生产页面读取嵌套 ZIP，显示 PCB 尺寸和缺钢网原因，补齐外框后可导出',async({page})=>{
+  const outline=(x,y,w,h)=>'%FSLAX36Y36*%%MOMM*%%ADD10C,0.1*%D10*'+
+    [[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]].map((p,i)=>`X${p[0]*1e6}Y${p[1]*1e6}D0${i?1:2}*`).join('')+'M02*';
+  const inner=zipSync({'Gerber_BoardOutlineLayer.GKO':strToU8(outline(0,-87,93,87))});
+  const buffer=Buffer.from(zipSync({'source/board.zip':inner,'source/copy.zip':inner}));
+  await page.goto('./');await page.locator('#files').setInputFiles({name:'nested.zip',mimeType:'application/zip',buffer});
+  await expect(page.locator('#pcb-size')).toHaveText('93 × 87');await expect(page.locator('#status')).toContainText('尚未识别钢网外框');
+  await expect(page.locator('#download-stl')).toBeDisabled();
+  await page.locator('#language').selectOption('en');await expect(page.locator('#status')).toContainText('Stencil outline was not detected');
+  await page.locator('#files').setInputFiles([{name:'nested.zip',mimeType:'application/zip',buffer},
+    {name:'stencil.gbr',mimeType:'text/plain',buffer:Buffer.from(outline(-10,-97,113,107))}]);
+  await expect(page.locator('#status')).toContainText('Fixture generated');await expect(page.locator('#download-stl')).toBeEnabled();
+});

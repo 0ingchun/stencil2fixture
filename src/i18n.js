@@ -63,6 +63,7 @@ export const messages = [
   ['跳转到选项','Go to setting'],['在此修改','Adjust here'],
   ['一次最多导入 100 个文件。','Import no more than 100 files at a time.'],['ZIP 文件数量过多。','The ZIP contains too many files.'],
   ['ZIP 解压后超过 64 MB 限制。','The ZIP exceeds the extraction limits (32 MB per file, 64 MB total).'],
+  ['ZIP 嵌套超过 3 层，请解压后导入包含 CAM/Gerber 的内层 ZIP。','The ZIP exceeds 3 nested levels. Extract it and import the inner ZIP containing CAM/Gerber files.'],
   ['导入文件总量超过 64 MB。','The imported files exceed 64 MB in total.'],['未找到可读取的 CAM/Gerber 文件。','No readable CAM/Gerber files found.'],
   ['不是 CircuitCAM 二进制 CAM 文件。','This is not a CircuitCAM binary CAM file.'],
   ['文件截断','File truncated'],['数值无效','Invalid number'],['字符串过长','String too long'],

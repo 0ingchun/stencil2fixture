@@ -9,21 +9,30 @@ import { missingOutlineMessage } from './import-guidance.js';
 const LIMIT=32*1024*1024, TOTAL=64*1024*1024;
 export function importFiles(files) {
   const entries=[], messages=[];
-  let total=0;
+  let total=0, archiveEntries=0;
+  // Keep one budget across the entire archive tree, including inner ZIP bytes.
+  // Read entries in memory; archive paths are provenance, never filesystem paths.
+  function unpack(bytes,name,depth=0) {
+    if(depth>3)throw new Error('ZIP 嵌套超过 3 层，请解压后导入包含 CAM/Gerber 的内层 ZIP。');
+    const archive=unzipSync(bytes,{filter:entry=>{
+      if(++archiveEntries>300)throw new Error('ZIP 文件数量过多。');
+      if(!/\.zip$/i.test(entry.name)&&!isManufacturingFile(entry.name))return false;
+      total+=entry.originalSize;
+      if(entry.originalSize>LIMIT||total>TOTAL)throw new Error('ZIP 解压后超过 64 MB 限制。');
+      return true;
+    }});
+    for(const [path,data] of Object.entries(archive)) {
+      const fullName=`${name}/${path}`;
+      if(/\.zip$/i.test(path))unpack(data,fullName,depth+1);
+      else entries.push({name:fullName,data});
+    }
+  }
   if(files.length>100) throw new Error('一次最多导入 100 个文件。');
   for(const file of files) {
     const bytes=new Uint8Array(file.data);
     if(bytes.length>LIMIT) throw new Error(`${file.name} 超过 32 MB。`);
     if(/\.zip$/i.test(file.name)) {
-      let count=0;
-      const archive=unzipSync(bytes,{filter:entry=>{
-        if(++count>300) throw new Error('ZIP 文件数量过多。');
-        if(!isManufacturingFile(entry.name)) return false;
-        total+=entry.originalSize;
-        if(entry.originalSize>LIMIT||total>TOTAL) throw new Error('ZIP 解压后超过 64 MB 限制。');
-        return true;
-      }});
-      for(const [name,data] of Object.entries(archive)) entries.push({name:`${file.name}/${name}`,data});
+      unpack(bytes,file.name);
     } else { total+=bytes.length; entries.push({name:file.name,data:bytes}); }
   }
   if(total>TOTAL) throw new Error('导入文件总量超过 64 MB。');
